@@ -631,7 +631,7 @@ impl Engine {
 
     /// 設定された import を実行して、最初の環境を作る。
     ///
-    /// pickle によるキャッシュは試したが速くならないので採用していない (DECISIONS.md)。
+    /// pickle によるキャッシュは試したが速くならないので採用していない (docs/decisions.md)。
     pub fn boot(&mut self) -> Result<(), EngineFault> {
         self.env = None;
         self.stack.clear();

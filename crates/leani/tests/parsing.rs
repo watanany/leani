@@ -1103,7 +1103,7 @@ mod 設定の値の型 {
 mod 起動する環境の決め方 {
     //! ja: 起動する環境の決め方
     //!
-    //! guide/config.ja.md の「起動する環境の決まり方」と、エンジンの優先順位。
+    //! docs/guide/config.md の「起動する環境の決まり方」と、エンジンの優先順位。
     use super::*;
 
     const CFG: &str = r#"
@@ -2870,14 +2870,14 @@ mod 定理検索 {
 mod 性質一覧 {
     //! ja: 性質一覧
     //!
-    //! SPEC.ja.md は、テストの doc の ja: の文から生成する (crates/spec)。
+    //! docs/spec.md は、テストの doc の ja: の文から生成する (crates/spec)。
     //! 手で書き足す場所を作らない代わりに、生成し忘れをこのテストで検出する。
     use super::*;
 
-    /// ja: テストとストーリーの ja: の文から、SPEC.ja.md と同じ内容を生成する
+    /// ja: テストとストーリーの ja: の文から、docs/spec.md と同じ内容を生成する
     #[story("X1")]
     #[test]
-    fn テストとストーリーの_ja_の文から_spec_ja_md_と同じ内容を生成する() {
+    fn テストとストーリーの_ja_の文から_docs_spec_md_と同じ内容を生成する() {
         if let Err(why) = spec::check(&spec::root()) {
             panic!("{why}");
         }
@@ -3543,7 +3543,7 @@ mod vendor_に置いた_yomiyasu_の_lint {
 mod yomiyasu_の_lint_の出力から残す指摘 {
     //! ja: yomiyasu の lint の出力から残す指摘
     //!
-    //! DEVELOPMENT.ja.md の「文書の書き方」と食い違う規則の指摘を外す。引数は `--json` の出力である。
+    //! docs/development.md の「文書の書き方」と食い違う規則の指摘を外す。引数は `--json` の出力である。
     use super::*;
     use dev_checks::{Finding, kept_findings};
 

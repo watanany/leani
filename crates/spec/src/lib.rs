@@ -1,14 +1,14 @@
-//! テストとユーザーストーリーから `SPEC.ja.md` を生成する。
+//! テストとユーザーストーリーから `docs/spec.md` を生成する。
 //! 手で書いた一覧は必ずコードより古くなるので、手で書き足す場所は作らない。
 //!
 //! ```text
-//! stories.toml                誰の何を助けるか。コードからは分からないので、ここが情報源
+//! docs/stories.toml           誰の何を助けるか。コードからは分からないので、ここが情報源
 //! crates/leani/tests/*.rs     それを確かめているテスト。doc の ja: の行が仕様の文になる
 //! tests/test_*.py             Jupyter のカーネルのテスト (Python 版)
 //! ```
 //!
 //! ```text
-//! cargo run -p spec              # SPEC.ja.md を書き直す
+//! cargo run -p spec              # docs/spec.md を書き直す
 //! cargo run -p spec -- --check   # 生成結果と違えば 1 を返す
 //! ```
 //!
@@ -52,7 +52,7 @@ use syn::{AttrStyle, Attribute, Expr, ExprLit, Item, Lit, LitStr, Meta, Token};
 use unicode_normalization::UnicodeNormalization;
 
 /// 生成するファイル (リポジトリの直下から)。
-pub const OUT: &str = "SPEC.ja.md";
+pub const OUT: &str = "docs/spec.md";
 
 /// ファイルの先頭。
 const HEAD: &str =
@@ -60,7 +60,7 @@ const HEAD: &str =
 
 # leani の性質一覧
 
-leani が誰の何を助けるか (`stories.toml`) に、それを確かめているテストの
+leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめているテストの
 文を並べたもの。テストはすべて `cargo nextest run` (層 kernel は `uv run pytest`)
 で実際に確かめられている。
 項目が増えたり減ったりするのは、ストーリーかテストを追加または削除したときだけ。
@@ -105,7 +105,7 @@ pub struct Story {
     pub ja: String,
 }
 
-/// `stories.toml` の中身。書いた順に `SPEC.ja.md` に並べるので、`[[group]]` と `[[story]]` の
+/// `docs/stories.toml` の中身。書いた順に `docs/spec.md` に並べるので、`[[group]]` と `[[story]]` の
 /// 配列で書く。各ストーリーは、id が group の id の後ろに数字を続けたものになる group の下に並ぶ。
 #[derive(Deserialize)]
 pub struct Stories {
@@ -121,7 +121,7 @@ impl Stories {
 }
 
 pub fn stories(root: &Path) -> Result<Stories, String> {
-    let path = root.join("stories.toml");
+    let path = root.join("docs/stories.toml");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -619,7 +619,7 @@ fn quotes(body: &str) -> bool {
 /// describe の中で `@story` を付けた関数をテストと見なす。pytest-describe は describe の
 /// 中の `_` で始まらない関数をすべてテストとして集めるので、名前に接頭辞は要らない。
 /// describe の外や `class` の中で `@story` を付けた関数はエラーにする。pytest-describe は
-/// これを集めないので、実行されないテストが `SPEC.ja.md` に載る。反対に、`@story` の無い
+/// これを集めないので、実行されないテストが `docs/spec.md` に載る。反対に、`@story` の無い
 /// テストは `tests/stories.py` が実行する前に失敗させる。
 ///
 /// 同じブロックの直下に同じ名前の `def` が 2 つあるとエラーにする。後の `def` が前の
@@ -1007,8 +1007,8 @@ fn in_group(sid: &str, gid: &str) -> bool {
         .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// `stories.toml` の中だけで分かる誤り。ID の重複と、どの group にも入らないストーリー。
-/// group に入らないストーリーは `SPEC.ja.md` に出てこないので、テストがあっても気づけない。
+/// `docs/stories.toml` の中だけで分かる誤り。ID の重複と、どの group にも入らないストーリー。
+/// group に入らないストーリーは `docs/spec.md` に出てこないので、テストがあっても気づけない。
 fn story_complaints(stories: &Stories) -> Vec<String> {
     let dup_story = repeated(stories.story.iter().map(|s| s.id.as_str()))
         .into_iter()
@@ -1025,7 +1025,7 @@ fn story_complaints(stories: &Stories) -> Vec<String> {
 }
 
 /// 生成を止める理由。`#[story]` の付け忘れ、ストーリー番号の書き間違い、
-/// `stories.toml` の誤り、同じ場所の同じ文のテスト。
+/// `docs/stories.toml` の誤り、同じ場所の同じ文のテスト。
 pub fn complaints(stories: &Stories, tests: &[Test]) -> Vec<String> {
     let built = stories
         .unbuilt
@@ -1058,7 +1058,7 @@ fn test_complaints(stories: &Stories, tests: &[Test]) -> Vec<String> {
             .stories
             .iter()
             .filter(|sid| !stories.has(sid))
-            .map(|sid| format!("stories.toml に無い番号: {sid} ({})", t.what));
+            .map(|sid| format!("docs/stories.toml に無い番号: {sid} ({})", t.what));
         missing.into_iter().chain(unknown)
     });
     let unbuilt = stories
@@ -1114,7 +1114,7 @@ pub fn render(stories: &Stories, tests: &[Test]) -> Result<String, Vec<String>> 
         .join("\n"))
 }
 
-/// `stories.toml` とテストから生成した中身。
+/// `docs/stories.toml` とテストから生成した中身。
 pub fn generate(root: &Path) -> Result<String, String> {
     let stories = stories(root)?;
     let tests = collect(root)?;
@@ -1711,7 +1711,7 @@ ja = "型を知りたい"
         let dir = scratch(
             "check",
             &[
-                ("stories.toml", stories),
+                ("docs/stories.toml", stories),
                 ("crates/leani/tests/parsing.rs", test),
                 ("tests/conftest.py", ""),
             ],
@@ -1726,7 +1726,7 @@ ja = "型を知りたい"
             got,
             (
                 Ok(()),
-                Err("SPEC.ja.md が古い: cargo run -p spec".to_string())
+                Err("docs/spec.md が古い: cargo run -p spec".to_string())
             )
         );
     }
@@ -1920,7 +1920,7 @@ ja = "型を知りたい"
         let test = "/// ja: 評価する\n#[story(\"A1\")]\n#[test]\nfn 評価する() {}\n";
         let stories = "unbuilt = []\n[[group]]\nid = \"A\"\nja = \"式\"\n[[story]]\nid = \"A1\"\nja = \"値\"\n";
         let base = [
-            ("stories.toml", stories),
+            ("docs/stories.toml", stories),
             ("crates/leani/tests/parsing.rs", test),
             ("crates/leani/tests/common/mod.rs", ""),
             ("tests/conftest.py", ""),

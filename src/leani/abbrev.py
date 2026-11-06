@@ -20,7 +20,7 @@ def expand_abbrev(head: str) -> tuple[str, int] | None:
     """
     カーソルの手前にある `\\name` を記号に置き換える。(記号, 消す文字数) を返す。
 
-    space か Tab を押したときに呼ぶ。キーを押すたびに呼ばない理由は DECISIONS.md
+    space か Tab を押したときに呼ぶ。キーを押すたびに呼ばない理由は docs/decisions.md
     にある。
     """
     cut = head.rfind("\\")

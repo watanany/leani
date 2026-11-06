@@ -1,7 +1,7 @@
 """ストーリーの指定と、テストが SPEC に載る形かの確認。
 
 crates/spec は tests/test_*.py を行単位で読み、describe_ の中で @story を付けた
-関数だけを SPEC (SPEC.ja.md) に載せる。conftest.py はこのモジュールの hook を使う。
+関数だけを SPEC (docs/spec.md) に載せる。conftest.py はこのモジュールの hook を使う。
 """
 
 import os
@@ -12,15 +12,15 @@ from pytest_describe.plugin import DescribeBlock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-with open(os.path.join(ROOT, "stories.toml"), "rb") as f:
+with open(os.path.join(ROOT, "docs", "stories.toml"), "rb") as f:
     STORIES = {s["id"] for s in tomllib.load(f)["story"]}
 
 
 def story(*ids):
     """
-    このテストが対象にするユーザーストーリー (stories.toml) を指定する。
+    このテストが対象にするユーザーストーリー (docs/stories.toml) を指定する。
 
-    テストの中身にも分け方にも影響しない。ID が stories.toml にあるかは
+    テストの中身にも分け方にも影響しない。ID が docs/stories.toml にあるかは
     import するときに確認する。crates/spec は SPEC を生成するとき、この指定を
     行単位で読む。1 つのテストが複数のストーリーを対象にしてよく、
     1 つのストーリーを複数のテストが対象にしてよい。ストーリーはテストの目次ではなく、
@@ -28,7 +28,7 @@ def story(*ids):
     """
     unknown = [i for i in ids if i not in STORIES]
     if unknown:
-        raise ValueError(f"stories.toml に無いストーリー: {unknown}")
+        raise ValueError(f"docs/stories.toml に無いストーリー: {unknown}")
 
     def mark(fn):
         fn.stories = ids

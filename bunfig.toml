@@ -1,13 +1,13 @@
 # bun fmt で整形しないファイル。
 # - .claude/: AI が Edit で直す。just check で確かめるだけにする (justfile の check)
-# - SPEC.ja.md: crates/spec が生成する
+# - docs/spec.md: crates/spec が生成する
 # - crates/leani-core/abbrev.json と、その symlink の src/leani/abbrev.json: Lean から写したデータ
 # - pyproject.toml: uv が書き戻す
 # - vendor/: 外から取り込んだコード
 [fmt]
 ignorePatterns = [
   ".claude/**",
-  "SPEC.ja.md",
+  "docs/spec.md",
   "crates/leani-core/abbrev.json",
   "src/leani/abbrev.json",
   "pyproject.toml",

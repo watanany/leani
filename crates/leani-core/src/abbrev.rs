@@ -29,7 +29,7 @@ pub static ABBREV: LazyLock<BTreeMap<String, String>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../abbrev.json")).expect("abbrev.json"));
 
 /// カーソルの手前にある `\name` を記号に置き換える。(記号, 消す文字数) を返す。
-/// space か Tab を押したときに呼ぶ。キーを押すたびに呼ばない理由は DECISIONS.md にある。
+/// space か Tab を押したときに呼ぶ。キーを押すたびに呼ばない理由は docs/decisions.md にある。
 ///
 /// 表に無ければ None を返す。`\` のあとを空白まで取り出して、そのまま表を検索
 /// するので、`\to)` のように記号が続いた形は変換しない (先に Tab で変換する)。

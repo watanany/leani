@@ -28,7 +28,7 @@ leani-kernel install
 ## テストと lint
 
 `just check` で、次に挙げるテストと lint をすべて実行する。`just fix` は、整形してから
-`SPEC.ja.md` と `SPEC.en.md` を生成し直す。どちらも、使う道具を
+`docs/spec.md` と `SPEC.en.md` を生成し直す。どちらも、使う道具を
 `brew install just bun shellcheck shfmt` でインストールしてから実行する。確かめた版は
 just 1.59、bun 1.4.4、shellcheck 0.11.0、shfmt 3.14.1 である。引数なしで `just` を実行すると、
 作業の流れとコマンドの一覧が出る。
@@ -42,7 +42,7 @@ cargo nextest run -E 'binary(parsing)'     # 端末とエンジンを使わな�
 cargo nextest run history                  # テストを名前で絞り込む
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo run -p spec -- --check              # SPEC.ja.md と SPEC.en.md がテストと合っているかを確かめる
+cargo run -p spec -- --check              # docs/spec.md と SPEC.en.md がテストと合っているかを確かめる
 cargo run -p docs-langs-check -- --check         # 英語と日本語の文書が対になっているかを確かめる
 ```
 
@@ -60,19 +60,19 @@ uv run mypy
 
 Python のコードの整形は `just fix` で行う。
 
-テストを足すか消したとき、テストの文 (doc comment と docstring の `ja:` と `en:` の行) か、テストの場所 (ファイルと `mod`) か、ストーリーを変えたときは、`cargo run -p spec` を実行して `SPEC.ja.md` と `SPEC.en.md` を生成し直す。
+テストを足すか消したとき、テストの文 (doc comment と docstring の `ja:` と `en:` の行) か、テストの場所 (ファイルと `mod`) か、ストーリーを変えたときは、`cargo run -p spec` を実行して `docs/spec.md` と `SPEC.en.md` を生成し直す。
 カーネルのテスト (`tests/test_kernel.py`) を変えたときも同じ。
-`SPEC.ja.md` か `SPEC.en.md` の内容がテストと一致していないと、`cargo nextest run` の X1 と X2 のテストが失敗する。`uv run pytest` は失敗しない。
+`docs/spec.md` か `SPEC.en.md` の内容がテストと一致していないと、`cargo nextest run` の X1 と X2 のテストが失敗する。`uv run pytest` は失敗しない。
 
 ## 作業の流れ
 
-- 機能を追加するときは、ストーリー、テスト、実装の順に書く。このリポジトリでは、この 3 つのつながりがいちばん大事である。ストーリーは `stories.toml` に追加し、テストには `#[story("A1")]` でストーリーの ID を付ける (カーネルのテストでは `@story("A1")`)。1 つのストーリーに複数のテストを付けてよい
-- テストは `crates/leani/tests/` に置く。`crates/spec` がこのディレクトリと `tests/test_*.py` だけを読んで `SPEC.ja.md` と `SPEC.en.md` を作るので、crate の中の単体テストはどちらにも載らない。テストの文は、テストの doc comment (カーネルのテストでは docstring) の `ja:` と `en:` の後ろに 1 行ずつ書く。`mod` を describe にし、`mod` の文は `mod` の中の `//!` の `ja:` と `en:` に書く。テストの関数名と `mod` の名前は `en:` の文から作る。小文字にし、英数字でない文字の並びを `_` にして、両端の `_` を消す (カーネルの describe は前に `describe_` を付ける)。名前が違えば `crates/spec` がエラーにする。作った名前が英字で始まらないとき、Rust か Python のキーワードになるとき、`mod` の名前が crate の名前 (`leani`、`spec` など) になるとき、カーネルのテストの名前が `describe` で始まるときもエラーにするので、`en:` の文を書き直す
+- 機能を追加するときは、ストーリー、テスト、実装の順に書く。このリポジトリでは、この 3 つのつながりがいちばん大事である。ストーリーは `docs/stories.toml` に追加し、テストには `#[story("A1")]` でストーリーの ID を付ける (カーネルのテストでは `@story("A1")`)。1 つのストーリーに複数のテストを付けてよい
+- テストは `crates/leani/tests/` に置く。`crates/spec` がこのディレクトリと `tests/test_*.py` だけを読んで `docs/spec.md` と `SPEC.en.md` を作るので、crate の中の単体テストはどちらにも載らない。テストの文は、テストの doc comment (カーネルのテストでは docstring) の `ja:` と `en:` の後ろに 1 行ずつ書く。`mod` を describe にし、`mod` の文は `mod` の中の `//!` の `ja:` と `en:` に書く。テストの関数名と `mod` の名前は `en:` の文から作る。小文字にし、英数字でない文字の並びを `_` にして、両端の `_` を消す (カーネルの describe は前に `describe_` を付ける)。名前が違えば `crates/spec` がエラーにする。作った名前が英字で始まらないとき、Rust か Python のキーワードになるとき、`mod` の名前が crate の名前 (`leani`、`spec` など) になるとき、カーネルのテストの名前が `describe` で始まるときもエラーにするので、`en:` の文を書き直す
 - `crates/spec` は、SPEC に載るのに実行されないことがあるテストと、実行されるのに SPEC に載らないテストをエラーにする。Rust のテストには `#[ignore]`、`#[cfg]`、`#[cfg_attr]` を付けない。カーネルのテストでは、skip と xfail のマーカーと `pytestmark` を使わず、describe とテストを `if`、`for`、`with` の下に書かず、`def` の名前を `del` で消したり別の値を入れたりしない。`@story(...)` は 1 行で書き、番号は `"J1"` のように二重引用符で書く。docstring は `def` の行のすぐ後ろに書き、`"""` だけの行で始めて `"""` だけの行で閉じる。テストのファイルは `crates/leani/tests/` と `tests/` の直下に置く
-- コードを変えたら、変えた関数の doc comment、呼び出し元と呼び出し先のコメント、その動作を説明しているドキュメントを読み直す。テストと `SPEC.ja.md`、`SPEC.en.md` のずれは `crates/spec` が検出するが、コメントとドキュメントのずれと、`en:` の文と `ja:` の文のずれを検出するものは無い。動作の説明のうち、入力と出力で確かめられるものは、コメントではなくテストの文に書く
+- コードを変えたら、変えた関数の doc comment、呼び出し元と呼び出し先のコメント、その動作を説明しているドキュメントを読み直す。テストと `docs/spec.md`、`SPEC.en.md` のずれは `crates/spec` が検出するが、コメントとドキュメントのずれと、`en:` の文と `ja:` の文のずれを検出するものは無い。動作の説明のうち、入力と出力で確かめられるものは、コメントではなくテストの文に書く
 - 作業は、`just start <枝の名前>` で `main-rs` から切った枝で行う。終わったら `just finish` で `main-rs` に merge し、枝を消す。`just finish` は、`just check` が通り、commit していない変更が無く、commit の件名が Conventional Commits の形のときだけ merge する。PR は作らない
 - commit メッセージは Conventional Commits の形で、日本語で書く
-- `.claude/skills/` に開発用のスキル (`leani-dev`、`leani-test-text`、`leani-docs-sync`) がある。`.claude/settings.json` の hook は、枝を切らずにファイルを変えたとき、テストを変えずにコードを変えたとき、対の文書の片方だけを変えたとき、`SPEC.ja.md` か `SPEC.en.md` がテストと合っていないときに、AI に知らせる。`just status` を実行すると、人も同じ知らせを読める。hook は `cargo install --path crates/dev-checks` でインストールした版で動き、インストールしていなければ何もしない。`crates/dev-checks`、`crates/spec`、`crates/docs-langs-check` を変えたら、このコマンドを再実行する
+- `.claude/skills/` に開発用のスキル (`leani-dev`、`leani-test-text`、`leani-docs-sync`) がある。`.claude/settings.json` の hook は、枝を切らずにファイルを変えたとき、テストを変えずにコードを変えたとき、対の文書の片方だけを変えたとき、`docs/spec.md` か `SPEC.en.md` がテストと合っていないときに、AI に知らせる。`just status` を実行すると、人も同じ知らせを読める。hook は `cargo install --path crates/dev-checks` でインストールした版で動き、インストールしていなければ何もしない。`crates/dev-checks`、`crates/spec`、`crates/docs-langs-check` を変えたら、このコマンドを再実行する
 - 開発用のスキルのうち、対象を集める段と結果を確かめる段は `just` のレシピ (`test-texts`、`test-texts-lint`、`test-texts-check`、`langs-diff`、`glossary-check`) が行い、AI は判断する段だけを行う。`just lint-ja <ファイル>` は、日本語の文書を yomiyasu の lint にかけ、このリポジトリの決まりと食い違う規則の指摘を外して出す。yomiyasu の lint は `vendor/yomiyasu/` に置いてあり、`just yomiyasu-update <タグ>` で GitHub の別の版に入れ替える
 
 ## テストの文の書き方
@@ -88,7 +88,7 @@ Python のコードの整形は `just fix` で行う。
 - `#[proptest]` のテストでは「どの〜でも」と書き、1 つの例のように書かない
 - 「〜しない」と書くときは、テストが確かめているほかの結果も書く。例:「:t を実行すると、型の代わりに取得できなかったと表示する」
 - 「〜できる」と書かずに、テストが確かめている結果を書く
-- ほかのテストを指す「も」を使わない。`SPEC.ja.md` ではテストがストーリーごとに並ぶので、指す先のテストが近くに無い
+- ほかのテストを指す「も」を使わない。`docs/spec.md` ではテストがストーリーごとに並ぶので、指す先のテストが近くに無い
 - テストが確かめていないことを書かない
 - 主語を省いてよいのは、結果の主語 (leani か、describe の文に書いてある関数) と、ユーザーの操作 (入力する、送る、実行する、押す) の主語だけである。これは「文書の書き方」の「主語と目的語を省かない」の例外である。ほかの操作の主語 (セル、エンジン) と目的語は省かない
 - `\` を書かない。Python の docstring では `\` がエスケープになる。`\to` のような略記は「to の略記」と書く
@@ -110,7 +110,7 @@ crate は副作用の有無で分けてある。
 | `leani-read`       | 読み取り。環境変数とファイルを読むが、何も書き換えない                                                                                                         |
 | `leani`            | 副作用。プロセス、端末、ファイル、ネットワークを操作する                                                                                                       |
 | `story`            | テストに付ける `#[story]`。何もせずに関数を返す                                                                                                                |
-| `spec`             | `SPEC.ja.md` と `SPEC.en.md` を生成する                                                                                                                        |
+| `spec`             | `docs/spec.md` と `SPEC.en.md` を生成する                                                                                                                      |
 | `docs-langs-check` | 英語の `X.md` と日本語の `X.ja.md` が対になっているかを確かめる                                                                                                |
 | `dev-checks`       | 開発の手順から外れたことを、Claude Code の hook で AI に知らせる。`just start` と `just finish` で枝の始めと終わりを確かめ、開発用のスキルの決まった手順を行う |
 
@@ -148,20 +148,18 @@ README、DEVELOPMENT、DECISIONS、guide の文書は、英語の `X.md` と日�
 - 訳すときは、`glossary.toml` の語の組を使う
 - 片方の文書だけを変える理由があるとき (片方にしか無い誤字を直すときなど) は、commit メッセージに `Docs-Langs-Skip: 理由` の行を書く
 - `cargo run -p docs-langs-check -- --check` は、もう片方の言語の文書が無い文書と、片方の文書だけを変えた commit をエラーにする。commit していない変更は確かめないので、片方だけを変えた commit は、commit したあとに `just check` を実行したときに見つかる。merge の前に `git commit --amend` か `git rebase` で直す
-- `CLAUDE.md` は日本語だけで書く。`SPEC.ja.md` と `SPEC.en.md` は `crates/spec` が生成する
+- `CLAUDE.md` は日本語だけで書く。`docs/spec.md` と `SPEC.en.md` は `crates/spec` が生成する
 
 ## ドキュメント
 
-| ファイル                                   | 内容                                                                   |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| [README.ja.md](README.ja.md)               | インストールと、はじめての起動                                         |
-| [guide/proof.ja.md](guide/proof.ja.md)     | 証明モード                                                             |
-| [guide/config.ja.md](guide/config.ja.md)   | 設定、環境変数、ファイルの場所                                         |
-| [guide/jupyter.ja.md](guide/jupyter.ja.md) | Jupyter のカーネルとして使う方法                                       |
-| [SPEC.ja.md](SPEC.ja.md)                   | leani ができることの一覧。`crates/spec` がテストから生成する           |
-| [SPEC.en.md](SPEC.en.md)                   | `SPEC.ja.md` の英語版。`crates/spec` がテストの `en:` の文から生成する |
-| [DECISIONS.ja.md](DECISIONS.ja.md)         | 設計の判断。採用しなかった案と、その理由                               |
-| `stories.toml`                             | ユーザーストーリーの一覧                                               |
-| `glossary.toml`                            | テストの文と文書で使う、日本語と英語の語の組                           |
-| `crates/`                                  | leani のコード。設計の理由は doc comment とコメントに書いてある        |
-| `src/leani/`                               | Jupyter のカーネル (Python 版)                                         |
+| ファイル                                  | 内容                                                            |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| [README.md](../README.md)                 | インストールと、はじめての起動                                  |
+| [docs/guide/proof.md](guide/proof.md)     | 証明モード                                                      |
+| [docs/guide/config.md](guide/config.md)   | 設定、環境変数、ファイルの場所                                  |
+| [docs/guide/jupyter.md](guide/jupyter.md) | Jupyter のカーネルとして使う方法                                |
+| [docs/spec.md](spec.md)                   | leani ができることの一覧。`crates/spec` がテストから生成する    |
+| [docs/decisions.md](decisions.md)         | 設計の判断。採用しなかった案と、その理由                        |
+| `docs/stories.toml`                       | ユーザーストーリーの一覧                                        |
+| `crates/`                                 | leani のコード。設計の理由は doc comment とコメントに書いてある |
+| `src/leani/`                              | Jupyter のカーネル (Python 版)                                  |

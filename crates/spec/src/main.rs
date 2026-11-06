@@ -1,4 +1,4 @@
-//! `SPEC.ja.md` を生成する。使い方は lib.rs の先頭に書いてある。
+//! `docs/spec.md` を生成する。使い方は lib.rs の先頭に書いてある。
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 

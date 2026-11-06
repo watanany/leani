@@ -4,7 +4,7 @@
 #
 # hook は、人がインストールした dev-checks だけを動かし、作業ツリーのコードをビルドしない。
 # hook は sandbox の外で許可を求めずに動くので、作業ツリーからビルドすると、書き換えたコードが
-# 確認なしに動くためである (DECISIONS.ja.md の「不採用: hook で作業ツリーのコードをビルドして動かす」)。
+# 確認なしに動くためである (docs/decisions.md の「不採用: hook で作業ツリーのコードをビルドして動かす」)。
 # インストールしていなければ、何もせずに終わる。
 #
 #     cargo install --path crates/dev-checks

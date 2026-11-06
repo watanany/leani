@@ -1,12 +1,12 @@
 //! leani の開発の手順から外れたことを、Claude Code の hook で AI に知らせる。
 //!
 //! 知らせるのは次の 3 つである。どれも AI を止めるためではなく、手順に戻ってもらうための
-//! ものである。理由があれば、AI はそのまま続けてよい (DECISIONS.ja.md の
+//! ものである。理由があれば、AI はそのまま続けてよい (docs/decisions.md の
 //! 「不採用: hook で開発の手順を強制する」)。
 //!
 //! - `main-rs` か `main` の上で、直接ファイルを変えている
 //! - テストを変えずに、コードを変えている
-//! - `SPEC.ja.md` がテストと合っていない (Stop の hook と `status` だけで確かめる)
+//! - `docs/spec.md` がテストと合っていない (Stop の hook と `status` だけで確かめる)
 //!
 //! | サブコマンド             | 使う所                                                                                                  |
 //! |--------------------------|---------------------------------------------------------------------------------------------------------|
@@ -73,15 +73,15 @@ impl Notice {
     pub fn text(&self) -> String {
         match self {
             Notice::OnBase { branch } => format!(
-                "{branch} の上で直接ファイルを変えている。DEVELOPMENT.ja.md の「作業の流れ」のとおり、\
+                "{branch} の上で直接ファイルを変えている。docs/development.md の「作業の流れ」のとおり、\
                  `just start <枝の名前>` で枝を切ってから作業する。"
             ),
             Notice::CodeWithoutTest => "コードを変えたが、テスト (crates/leani/tests/ と tests/) を変えていない。\
-                 動作を変えるときは、ストーリー、テスト、実装の順に書く (DEVELOPMENT.ja.md の「作業の流れ」)。\
+                 動作を変えるときは、ストーリー、テスト、実装の順に書く (docs/development.md の「作業の流れ」)。\
                  動作を変えないリファクタリングなら、このまま続けてよい。"
                 .to_string(),
             Notice::SpecStale(why) => format!(
-                "SPEC.ja.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
+                "docs/spec.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
                 why.lines().collect::<Vec<_>>().join(" / ")
             ),
         }
@@ -111,7 +111,7 @@ fn is_test(path: &str) -> bool {
     path.starts_with("crates/leani/tests/") || path.starts_with("tests/")
 }
 
-/// 作業ツリーから作る知らせ。`SPEC.ja.md` は確かめない ([`all`] で確かめる)。
+/// 作業ツリーから作る知らせ。`docs/spec.md` は確かめない ([`all`] で確かめる)。
 pub fn notices(tree: &Tree) -> Vec<Notice> {
     let counted: Vec<&String> = tree.changed.iter().filter(|path| counts(path)).collect();
     let on_base = match BASES.contains(&tree.branch.as_str()) && !counted.is_empty() {
@@ -428,7 +428,7 @@ fn known(key: &str) -> bool {
 ///
 /// hook は sandbox の外で動く。`.git/config` に filter や fsmonitor のコマンドを書かれると、
 /// `git diff` がそのコマンドを実行する。止めるキーを並べると漏れが残るので、動かしてよいキーを並べ、
-/// それ以外のキーがあれば git を動かさない (DECISIONS.ja.md)。ユーザーの global と system の
+/// それ以外のキーがあれば git を動かさない (docs/decisions.md)。ユーザーの global と system の
 /// config は、ユーザーが自分で書いたものなので確かめない。
 pub fn unknown_keys(list: &str) -> Vec<String> {
     list.split('\0')
@@ -489,13 +489,13 @@ pub fn tree(root: &Path) -> Result<Tree, String> {
     })
 }
 
-/// [`notices`] に、`SPEC.ja.md` がテストと合っていないことの知らせを足す。
+/// [`notices`] に、`docs/spec.md` がテストと合っていないことの知らせを足す。
 /// SPEC はテストとストーリーから作るので、それらを変えたときだけ確かめる。
 pub fn all(root: &Path, tree: &Tree) -> Vec<Notice> {
     let spec_inputs = tree
         .changed
         .iter()
-        .any(|path| is_test(path) || path == "stories.toml");
+        .any(|path| is_test(path) || path == "docs/stories.toml");
     let spec = match spec_inputs {
         true => spec::check(root)
             .err()
@@ -748,7 +748,7 @@ pub fn check_test_texts(current: &[String], answer: &str) -> Result<Vec<String>,
                 ng.as_ref().map(|(reason, fixed)| {
                     format!(
                         "{place}: {text}\n  理由: {reason}\n  直した文: {fixed}\n  \
-                         関数名か mod の名前も変える (DEVELOPMENT.ja.md の「作業の流れ」)"
+                         関数名か mod の名前も変える (docs/development.md の「作業の流れ」)"
                     )
                 })
             })
@@ -784,7 +784,7 @@ pub struct Finding {
     pub message: String,
 }
 
-/// DEVELOPMENT.ja.md の決まりと食い違うので、外す規則。
+/// docs/development.md の決まりと食い違うので、外す規則。
 const IGNORED_RULES: &[&str] = &[
     // 箇条書きと表のほうが読みやすい所は、そのまま残す (ユーザーの指示)。
     "excess_list",

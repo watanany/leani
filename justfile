@@ -1,6 +1,6 @@
 # 作業の流れと、コマンドの一覧を出す
 default:
-    @echo '作業の流れ (DEVELOPMENT.ja.md の「作業の流れ」)'
+    @echo '作業の流れ (docs/development.md の「作業の流れ」)'
     @echo '  1. just start <枝>         枝を切る'
     @echo '  2. ストーリーとテストを書く'
     @echo '  3. テストが失敗するのを見る (cargo nextest run <名前>)'
@@ -36,7 +36,7 @@ finish:
     git branch -d "$branch"
     hooks after-finish "$old" "$head"
 
-# 整形し、SPEC.ja.md を生成し直す。.claude/ は書き換えない
+# 整形し、docs/spec.md を生成し直す。.claude/ は書き換えない
 fix:
     uv run ruff check --fix-only .
     uv run ruff format .

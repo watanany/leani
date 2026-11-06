@@ -2,7 +2,7 @@
 
 # leani の性質一覧
 
-leani が誰の何を助けるか (`stories.toml`) に、それを確かめているテストの
+leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめているテストの
 文を並べたもの。テストはすべて `cargo nextest run` (層 kernel は `uv run pytest`)
 で実際に確かめられている。
 項目が増えたり減ったりするのは、ストーリーかテストを追加または削除したときだけ。
@@ -798,7 +798,7 @@ leani が誰の何を助けるか (`stories.toml`) に、それを確かめて�
 
 - SPEC に載らない形のテストがあると、pytest の実行を失敗させ、そのテストの名前だけを表示する (kernel / SPEC との対応)
 - skip したテストか xfail のテストがあると、そのテストを失敗にする (kernel / SPEC との対応)
-- テストとストーリーの ja: の文から、SPEC.ja.md と同じ内容を生成する (parsing / 性質一覧)
+- テストとストーリーの ja: の文から、docs/spec.md と同じ内容を生成する (parsing / 性質一覧)
 
 ### X4 AI が開発の手順から外れたときに、そのことを AI に知らせて、手順に戻ってもらいたい
 
