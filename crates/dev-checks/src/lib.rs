@@ -6,7 +6,7 @@
 //!
 //! - `main-rs` か `main` の上で、直接ファイルを変えている
 //! - テストを変えずに、コードを変えている
-//! - `SPEC.ja.md` か `SPEC.en.md` がテストと合っていない (Stop の hook と `status` だけで確かめる)
+//! - `SPEC.ja.md` がテストと合っていない (Stop の hook と `status` だけで確かめる)
 //!
 //! | サブコマンド             | 使う所                                                                                                  |
 //! |--------------------------|---------------------------------------------------------------------------------------------------------|
@@ -81,7 +81,7 @@ impl Notice {
                  動作を変えないリファクタリングなら、このまま続けてよい。"
                 .to_string(),
             Notice::SpecStale(why) => format!(
-                "SPEC.ja.md か SPEC.en.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
+                "SPEC.ja.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
                 why.lines().collect::<Vec<_>>().join(" / ")
             ),
         }
@@ -111,7 +111,7 @@ fn is_test(path: &str) -> bool {
     path.starts_with("crates/leani/tests/") || path.starts_with("tests/")
 }
 
-/// 作業ツリーから作る知らせ。`SPEC.ja.md` と `SPEC.en.md` は確かめない ([`all`] で確かめる)。
+/// 作業ツリーから作る知らせ。`SPEC.ja.md` は確かめない ([`all`] で確かめる)。
 pub fn notices(tree: &Tree) -> Vec<Notice> {
     let counted: Vec<&String> = tree.changed.iter().filter(|path| counts(path)).collect();
     let on_base = match BASES.contains(&tree.branch.as_str()) && !counted.is_empty() {
@@ -333,7 +333,7 @@ pub fn reply(event: &Event, found: &[Notice], seen: &[String]) -> (Option<String
     }
 }
 
-/// `git diff -U0` の出力から、足した `ja:` と `en:` の行を `ファイル:行: 文` の形で返す。
+/// `git diff -U0` の出力から、足した `ja:` の行を `ファイル:行: 文` の形で返す。
 pub fn added_texts(diff: &str) -> Vec<String> {
     diff.lines()
         .fold(
@@ -361,7 +361,7 @@ pub fn added_texts(diff: &str) -> Vec<String> {
         .2
 }
 
-/// 足した行が `ja:` か `en:` の行なら、その文を `ja: ...` の形で返す。
+/// 足した行が `ja:` の行なら、その文を `ja: ...` の形で返す。
 fn sentence(added: &str) -> Option<String> {
     let trimmed = added.trim_start();
     let rest = trimmed
@@ -369,7 +369,7 @@ fn sentence(added: &str) -> Option<String> {
         .or_else(|| trimmed.strip_prefix("//!"))
         .unwrap_or(trimmed)
         .trim_start();
-    match rest.starts_with("ja:") || rest.starts_with("en:") {
+    match rest.starts_with("ja:") {
         true => Some(rest.trim_end().to_string()),
         false => None,
     }
@@ -489,23 +489,20 @@ pub fn tree(root: &Path) -> Result<Tree, String> {
     })
 }
 
-/// [`notices`] に、`SPEC.ja.md` と `SPEC.en.md` がテストと合っていないことの知らせを足す。
-/// SPEC はテストとストーリーと語の表から作るので、それらを変えたときだけ確かめる。
+/// [`notices`] に、`SPEC.ja.md` がテストと合っていないことの知らせを足す。
+/// SPEC はテストとストーリーから作るので、それらを変えたときだけ確かめる。
 pub fn all(root: &Path, tree: &Tree) -> Vec<Notice> {
     let spec_inputs = tree
         .changed
         .iter()
-        .any(|path| is_test(path) || path == "stories.toml" || path == "glossary.toml");
-    let stale: Vec<String> = match spec_inputs {
-        true => spec::Lang::ALL
-            .iter()
-            .filter_map(|&lang| spec::check(root, lang).err())
+        .any(|path| is_test(path) || path == "stories.toml");
+    let spec = match spec_inputs {
+        true => spec::check(root)
+            .err()
+            .map(Notice::SpecStale)
+            .into_iter()
             .collect(),
         false => vec![],
-    };
-    let spec = match stale.is_empty() {
-        true => vec![],
-        false => vec![Notice::SpecStale(stale.join("\n"))],
     };
     notices(tree).into_iter().chain(spec).collect()
 }
@@ -555,7 +552,7 @@ pub fn test_texts(root: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// ファイルの全体から、`ja:` と `en:` の行を `ファイル:行: 文` の形で返す。
+/// ファイルの全体から、`ja:` の行を `ファイル:行: 文` の形で返す。
 fn file_texts(file: &str, content: &str) -> Vec<String> {
     content
         .lines()
@@ -649,7 +646,7 @@ struct Answer {
 }
 
 /// ng の直した文 (fixed) が、元の文 (text) の直しとして使えないときに、その理由を返す。
-/// fixed は text と同じ `ja:` か `en:` で始まり、その後ろに文があり、text と違わなければならない。
+/// fixed は text と同じ `ja:` で始まり、その後ろに文があり、text と違わなければならない。
 fn fixed_problem(text: &str, fixed: &str) -> Option<String> {
     let prefix = text.split_once(':').map_or("", |(p, _)| p);
     match fixed.strip_prefix(prefix).and_then(|r| r.strip_prefix(':')) {
@@ -749,13 +746,10 @@ pub fn check_test_texts(current: &[String], answer: &str) -> Result<Vec<String>,
             .iter()
             .filter_map(|Answer { place, text, ng }| {
                 ng.as_ref().map(|(reason, fixed)| {
-                    let rename = match text.starts_with("en:") {
-                        true => {
-                            "\n  関数名か mod の名前も変える (DEVELOPMENT.ja.md の「作業の流れ」)"
-                        }
-                        false => "",
-                    };
-                    format!("{place}: {text}\n  理由: {reason}\n  直した文: {fixed}{rename}")
+                    format!(
+                        "{place}: {text}\n  理由: {reason}\n  直した文: {fixed}\n  \
+                         関数名か mod の名前も変える (DEVELOPMENT.ja.md の「作業の流れ」)"
+                    )
                 })
             })
             .collect()),

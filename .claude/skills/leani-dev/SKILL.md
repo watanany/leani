@@ -20,7 +20,7 @@ description: leani に機能を足す、動作を変える、不具合を直す�
 | 4. テストを書き、`cargo nextest run <名前>` でテストが失敗することを確かめる   | AI              |
 | 5. テストの文を、スキル `leani-test-text` で見直す                             | スクリプトと AI |
 | 6. 実装を書き、`cargo nextest run <名前>` でテストが通ることを確かめる         | AI              |
-| 7. `just fix` で整形し、`SPEC.ja.md` と `SPEC.en.md` を生成し直す              | スクリプト      |
+| 7. `just fix` で整形し、`SPEC.ja.md` を生成し直す                              | スクリプト      |
 | 8. `just check` でテストと lint をすべて実行する                               | スクリプト      |
 | 9. Conventional Commits の形で、日本語の commit メッセージを書いて commit する | AI              |
 | 10. `just finish` で、`main-rs` に merge して枝を消す                          | スクリプト      |

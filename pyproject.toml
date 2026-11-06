@@ -98,7 +98,8 @@ ban-relative-imports = "all"
 # だけに適用する。副作用のモジュールでは、入力を順に分岐して処理する関数が長くなる。
 # print (T201) を使ってよいのは、Output の実装 (show、kernel)、カーネルの登録 (kernel)、
 # エンジンを用意する途中の boot、開発用の tools だけ。ほかの表示は Output で出す。
-# テストの文は docstring の ja: と en: の後ろに 1 行で書くので、テストでは行の長さ (E501) を問わない。
+# テストの文は docstring の ja: の後ろに 1 行で書くので、テストでは行の長さ (E501) を問わない。
+# テストの名前は ja: の文から作るので、テストでは ASCII でない名前 (PLC2401) と、小文字でない名前 (N802) を問わない。日本語の字は小文字ではない。
 "src/leani/boot.py" = ["TID251", "C901", "PLR091", "T201"]
 "src/leani/engine.py" = ["TID251", "C901", "PLR091"]
 "src/leani/search.py" = ["TID251", "C901", "PLR091"]
@@ -106,5 +107,5 @@ ban-relative-imports = "all"
 "src/leani/repl.py" = ["TID251", "C901", "PLR091"]
 "src/leani/kernel.py" = ["TID251", "C901", "PLR091", "T201"]
 "src/leani/__init__.py" = ["TID251", "C901", "PLR091"]
-"tests/**" = ["TID251", "C901", "PLR091", "E501"]
+"tests/**" = ["TID251", "C901", "PLR091", "E501", "PLC2401", "N802"]
 "tools/**" = ["C901", "PLR091", "T201"]

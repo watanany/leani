@@ -100,16 +100,14 @@ fn asked(text: &str, names: Vec<String>) -> (Vec<(String, usize)>, Vec<String>) 
     )
 }
 
-mod tab_completion_in_the_terminal {
+mod 端末の_tab_補完 {
     //! ja: 端末の Tab 補完
-    //! en: Tab completion in the terminal
     use super::*;
 
     /// ja: #check Nat.suc には、カーソルの前の名前 Nat.suc だけを置き換える候補を返す
-    /// en: Returns candidates that replace only the name before the cursor in #check Nat.suc
     #[story("D1")]
     #[test]
-    fn returns_candidates_that_replace_only_the_name_before_the_cursor_in_check_nat_suc() {
+    fn check_nat_suc_には_カーソルの前の名前_nat_suc_だけを置き換える候補を返す() {
         let text = "#check Nat.suc";
         let (got, prefixes) = asked(text, vec!["Nat.succ".to_string()]);
         assert_eq!(prefixes, ["Nat.suc"]);
@@ -120,127 +118,111 @@ mod tab_completion_in_the_terminal {
     }
 }
 
-mod tab_completion_of_abbreviations {
+mod 略記の_tab_補完 {
     //! ja: 略記の Tab 補完
-    //! en: Tab completion of abbreviations
     use super::*;
 
     /// ja: 略記の途中で終わる入力には、その略記を記号に置き換える候補だけを返す
-    /// en: Returns only the symbol replacing the abbreviation for input ending in a partial abbreviation
     #[story("C8")]
     #[test]
-    fn returns_only_the_symbol_replacing_the_abbreviation_for_input_ending_in_a_partial_abbreviation()
-     {
+    fn 略記の途中で終わる入力には_その略記を記号に置き換える候補だけを返す() {
         let text = "theorem x : p \\alp";
         let (got, _) = asked(text, vec!["Nat.succ".to_string()]);
         assert_eq!(got, [("α".to_string(), text.len() - "\\alp".len())]);
     }
 
     /// ja: 略記の途中で終わる入力では、定数名を問い合わせない
-    /// en: Does not query constant names for input ending in a partial abbreviation
     #[story("C8")]
     #[test]
-    fn does_not_query_constant_names_for_input_ending_in_a_partial_abbreviation() {
+    fn 略記の途中で終わる入力では_定数名を問い合わせない() {
         let (_, prefixes) = asked("\\to", Vec::new());
         assert!(prefixes.is_empty(), "{prefixes:?}");
     }
 
     /// ja: :t と :! の引数の末尾にある略記には、記号の候補を返す
-    /// en: Returns a symbol candidate for an abbreviation at the end of the arguments of :t and :!
     #[story("C8")]
     #[test]
-    fn returns_a_symbol_candidate_for_an_abbreviation_at_the_end_of_the_arguments_of_t_and() {
+    fn t_と_の引数の末尾にある略記には_記号の候補を返す() {
         // space はどこでも略記を変換する。Tab も同じ範囲で変換する。
         assert!(completions(":t p \\to").contains(&"→".to_string()));
         assert!(completions(":! echo \\to").contains(&"→".to_string()));
     }
 }
 
-mod tab_completion_of_shell_commands {
+mod shell_コマンドの_tab_補完 {
     //! ja: shell コマンドの Tab 補完
-    //! en: Tab completion of shell commands
     use super::*;
 
-    /// ja: 1 語目には、PATH にある実行できるコマンドを候補に返す
-    /// en: Returns executable commands on PATH as candidates for the first word
+    /// ja: 最初の語には、PATH にある実行できるコマンドを候補に返す
     #[story("B5")]
     #[test]
-    fn returns_executable_commands_on_path_as_candidates_for_the_first_word() {
+    fn 最初の語には_path_にある実行できるコマンドを候補に返す() {
         assert_eq!(completions(":! leanf"), ["oo"]);
         assert_eq!(completions(":!lean"), ["bar", "foo"]);
     }
 
-    /// ja: 2 語目からは、ファイルのパスを候補に返す
-    /// en: Returns file paths as candidates from the second word on
+    /// ja: 最初の語より後ろでは、ファイルのパスを候補に返す
     #[story("B5")]
     #[test]
-    fn returns_file_paths_as_candidates_from_the_second_word_on() {
+    fn 最初の語より後ろでは_ファイルのパスを候補に返す() {
         assert_eq!(completions(":! cat notes."), ["lean", "md"]);
         assert_eq!(completions(":! cat bin/leanf"), ["oo"]);
     }
 
     /// ja: slash を含む 1 語目には、ファイルのパスを候補に返す
-    /// en: Returns file paths as candidates for a first word containing a slash
     #[story("B5")]
     #[test]
-    fn returns_file_paths_as_candidates_for_a_first_word_containing_a_slash() {
+    fn slash_を含む_1_語目には_ファイルのパスを候補に返す() {
         assert_eq!(completions(":! ./notes.l"), ["ean"]);
     }
 
     /// ja: 定数名の形をした shell コマンドの引数には、定数名の候補を返さない
-    /// en: Returns no constant names for a shell command argument that looks like a constant name
     #[story("B5")]
     #[test]
-    fn returns_no_constant_names_for_a_shell_command_argument_that_looks_like_a_constant_name() {
+    fn 定数名の形をした_shell_コマンドの引数には_定数名の候補を返さない() {
         assert!(completions(":! cat Nat.su").is_empty());
     }
 }
 
-mod tab_completion_of_commands {
+mod コマンドの_tab_補完 {
     //! ja: コマンドの Tab 補完
-    //! en: Tab completion of commands
     use super::*;
 
     /// ja: : で始まる語には、HELP に載っているコマンド名を候補に返す
-    /// en: Returns command names listed in HELP for a word starting with a colon
     #[story("H1")]
     #[test]
-    fn returns_command_names_listed_in_help_for_a_word_starting_with_a_colon() {
+    fn で始まる語には_help_に載っているコマンド名を候補に返す() {
         assert_eq!(completions(":re"), ["reload", "reset", "restart"]);
         assert_eq!(completions(":"), *META_NAMES);
     }
 
     /// ja: HELP の文字列からは、英字のコマンド名だけを取り出す
-    /// en: Extracts only alphabetic command names from the HELP text
     #[story("H1")]
     #[test]
-    fn extracts_only_alphabetic_command_names_from_the_help_text() {
+    fn help_の文字列からは_英字のコマンド名だけを取り出す() {
         let help_text = "  :t, :type <expr>  型\n  :{ ... :}  囲む\n  :! <cmd>\n(:l で読む)";
         assert_eq!(meta_names(help_text), ["l", "t", "type"]);
     }
 
     /// ja: :l の後には、lean ファイルとディレクトリだけを候補に返す
-    /// en: Returns only lean files and directories as candidates after :l
     #[story("B4")]
     #[test]
-    fn returns_only_lean_files_and_directories_as_candidates_after_l() {
+    fn l_の後には_lean_ファイルとディレクトリだけを候補に返す() {
         assert_eq!(completions(":l notes."), ["lean"]);
         assert_eq!(completions(":load "), ["bin", "notes.lean"]);
     }
 
     /// ja: :save の後には、lean ファイルのパスだけを候補に返す
-    /// en: Returns only lean file paths as candidates after :save
     #[story("B3")]
     #[test]
-    fn returns_only_lean_file_paths_as_candidates_after_save() {
+    fn save_の後には_lean_ファイルのパスだけを候補に返す() {
         assert_eq!(completions(":save no"), ["tes.lean"]);
     }
 
     /// ja: :env の後には、環境の名前を候補に返す
-    /// en: Returns environment names as candidates after :env
     #[story("G5")]
     #[test]
-    fn returns_environment_names_as_candidates_after_env() {
+    fn env_の後には_環境の名前を候補に返す() {
         let (ctx, _dir) = place();
         let envs = || vec!["mathlib".to_string(), "plain".to_string()];
         assert_eq!(completions_in(&ctx, ":env ", &envs), ["mathlib", "plain"]);
@@ -248,34 +230,30 @@ mod tab_completion_of_commands {
     }
 
     /// ja: 設定ファイルを TOML として読めなければ、環境の名前を 1 つも返さない
-    /// en: Returns no environment names if the config file is not valid TOML
     #[story("G5")]
     #[test]
-    fn returns_no_environment_names_if_the_config_file_is_not_valid_toml() {
+    fn 設定ファイルを_toml_として読めなければ_環境の名前を_1_つも返さない() {
         let sb = sandbox();
         fs::write(&sb.ctx.config, "default = \"core\"\n[env\n").expect("write");
         assert!(config_envs(&sb.ctx).is_empty());
     }
 
     /// ja: :t の後には、定数名を候補に返す
-    /// en: Returns constant names as candidates after :t
     #[story("D1")]
     #[test]
-    fn returns_constant_names_as_candidates_after_t() {
+    fn t_の後には_定数名を候補に返す() {
         assert_eq!(completions(":t Nat.su"), ["Nat.succ"]);
     }
 }
 
-mod cache_per_namespace {
+mod 名前空間ごとのキャッシュ {
     //! ja: 名前空間ごとのキャッシュ
-    //! en: Cache per namespace
     use super::*;
 
     /// ja: 同じ名前空間の名前を続けて補完すると、定数を 1 回だけ問い合わせる
-    /// en: Queries constants only once when names in the same namespace are completed in a row
     #[story("D1")]
     #[test]
-    fn queries_constants_only_once_when_names_in_the_same_namespace_are_completed_in_a_row() {
+    fn 同じ名前空間の名前を続けて補完すると_定数を_1_回だけ問い合わせる() {
         let mut repl = Driver::new();
         let asked = count_chunk_queries(&mut repl);
         assert!(
@@ -290,10 +268,9 @@ mod cache_per_namespace {
     }
 
     /// ja: 別の名前空間の名前を補完すると、定数を問い合わせ直す
-    /// en: Queries constants again when a name in another namespace is completed
     #[story("D1")]
     #[test]
-    fn queries_constants_again_when_a_name_in_another_namespace_is_completed() {
+    fn 別の名前空間の名前を補完すると_定数を問い合わせ直す() {
         let mut repl = Driver::new();
         let asked = count_chunk_queries(&mut repl);
         repl.repl.complete_names("Nat.suc");
@@ -302,10 +279,9 @@ mod cache_per_namespace {
     }
 
     /// ja: 宣言を実行したあとに同じ名前を補完すると、定数を問い合わせ直さない
-    /// en: Does not query constants again when the same name is completed after a declaration runs
     #[story("D1")]
     #[test]
-    fn does_not_query_constants_again_when_the_same_name_is_completed_after_a_declaration_runs() {
+    fn 宣言を実行したあとに同じ名前を補完すると_定数を問い合わせ直さない() {
         let mut repl = Driver::new();
         repl.repl.complete_names("Nat.suc");
         repl.feed(&["def myOwnHelper := 1"]);
@@ -317,11 +293,10 @@ mod cache_per_namespace {
         assert_eq!(asked.load(SeqCst), 0, "宣言のたびに取得し直している");
     }
 
-    /// ja: 2 つの名前空間を open したあとに補完すると、定数を 1 回だけ問い合わせる
-    /// en: Queries constants only once when a name is completed after two namespaces are opened
+    /// ja: 名前空間を 2 つ open したあとに補完すると、定数を 1 回だけ問い合わせる
     #[story("D1", "D5")]
     #[test]
-    fn queries_constants_only_once_when_a_name_is_completed_after_two_namespaces_are_opened() {
+    fn 名前空間を_2_つ_open_したあとに補完すると_定数を_1_回だけ問い合わせる() {
         let mut repl = Driver::new();
         repl.feed(&["open Lean", "open Nat"]);
         let asked = count_chunk_queries(&mut repl);
@@ -330,16 +305,14 @@ mod cache_per_namespace {
     }
 }
 
-mod completion_candidates {
+mod 候補 {
     //! ja: 候補
-    //! en: Completion candidates
     use super::*;
 
     /// ja: :undo で宣言を取り消すと、その宣言の名前を候補から外す
-    /// en: Removes the name of a declaration from candidates when :undo undoes the declaration
     #[story("D1", "F2")]
     #[test]
-    fn removes_the_name_of_a_declaration_from_candidates_when_undo_undoes_the_declaration() {
+    fn undo_で宣言を取り消すと_その宣言の名前を候補から外す() {
         // 宣言を実行したあとに問い合わせると、その宣言の名前もキャッシュに入る。
         let mut repl = Driver::new();
         repl.feed(&["def myUndone.helper := 1"]);
@@ -350,11 +323,9 @@ mod completion_candidates {
     }
 
     /// ja: :undo のあとに同じ数の宣言を足すと、取り消した名前を外して足した名前を返す
-    /// en: Returns the added name instead of the undone one when :undo is followed by a new declaration
     #[story("D1", "F2")]
     #[test]
-    fn returns_the_added_name_instead_of_the_undone_one_when_undo_is_followed_by_a_new_declaration()
-    {
+    fn undo_のあとに同じ数の宣言を足すと_取り消した名前を外して足した名前を返す() {
         // 宣言の数が同じなので、数だけを比べると前の名前を使い続ける。
         let mut repl = Driver::new();
         repl.feed(&["def myGone.helper := 1"]);
@@ -365,10 +336,9 @@ mod completion_candidates {
     }
 
     /// ja: :undo のあとに定数の問い合わせが失敗すると、取り消した名前を候補に返さない
-    /// en: Does not return the undone name when the constant query fails after :undo
     #[story("D1", "F2")]
     #[test]
-    fn does_not_return_the_undone_name_when_the_constant_query_fails_after_undo() {
+    fn undo_のあとに定数の問い合わせが失敗すると_取り消した名前を候補に返さない() {
         // キャッシュを使えないときに問い合わせ直しに失敗しても、前の環境の名前を返さない。
         let mut repl = Driver::new();
         repl.feed(&["def myLost.helper := 1"]);
@@ -383,10 +353,9 @@ mod completion_candidates {
     }
 
     /// ja: 宣言のあとに :reset を実行すると、その宣言の名前を候補に返さない
-    /// en: Does not return the name of a declaration when :reset runs after the declaration
     #[story("D1", "F2")]
     #[test]
-    fn does_not_return_the_name_of_a_declaration_when_reset_runs_after_the_declaration() {
+    fn 宣言のあとに_reset_を実行すると_その宣言の名前を候補に返さない() {
         let mut repl = Driver::new();
         repl.feed(&["def myReset.helper := 1"]);
         let got = repl.repl.complete_names("myReset.he");
@@ -396,20 +365,18 @@ mod completion_candidates {
     }
 
     /// ja: 宣言を実行したあとに補完すると、その宣言の名前を返す
-    /// en: Returns the name of a declaration when it is completed after the declaration runs
     #[story("D1")]
     #[test]
-    fn returns_the_name_of_a_declaration_when_it_is_completed_after_the_declaration_runs() {
+    fn 宣言を実行したあとに補完すると_その宣言の名前を返す() {
         let mut repl = Driver::new();
         repl.feed(&["def myOwnHelper := 1"]);
         assert_eq!(repl.repl.complete_names("myOwnH"), ["myOwnHelper"]);
     }
 
-    /// ja: 1 文字の名前を補完すると、エンジンに問い合わせずに空の一覧を返す
-    /// en: Returns no candidates without querying the engine when a one-letter name is completed
+    /// ja: 名前を 1 文字だけ入力して補完すると、エンジンに問い合わせずに空の一覧を返す
     #[story("D1")]
     #[test]
-    fn returns_no_candidates_without_querying_the_engine_when_a_one_letter_name_is_completed() {
+    fn 名前を_1_文字だけ入力して補完すると_エンジンに問い合わせずに空の一覧を返す() {
         // Mathlib だと `C` だけで 7.5 万件になる。leani は問い合わせもしない。
         let mut repl = Driver::new();
         let asked = Arc::new(AtomicUsize::new(0));
@@ -425,17 +392,14 @@ mod completion_candidates {
     }
 }
 
-mod tab_completion_after_the_engine_crashes {
+mod エンジンが異常終了したあとの_tab_補完 {
     //! ja: エンジンが異常終了したあとの Tab 補完
-    //! en: Tab completion after the engine crashes
     use super::*;
 
     /// ja: 補完するとエンジンを再起動せずに空の候補を返し、次の入力で再起動して宣言を残す
-    /// en: Returns nothing without restarting the engine on completion and restarts it with declarations on the next input
     #[story("D1", "F1")]
     #[test]
-    fn returns_nothing_without_restarting_the_engine_on_completion_and_restarts_it_with_declarations_on_the_next_input()
-     {
+    fn 補完するとエンジンを再起動せずに空の候補を返し_次の入力で再起動して宣言を残す() {
         // Tab 補完は行編集の途中で呼ばれる。そこで再起動すると、再起動の表示が
         // 入力の行に混ざり、証明モードなどの状態も失われる。
         let mut repl = Driver::new();
@@ -456,16 +420,14 @@ mod tab_completion_after_the_engine_crashes {
     }
 }
 
-mod opened_namespaces {
+mod open_した名前空間 {
     //! ja: open した名前空間
-    //! en: Opened namespaces
     use super::*;
 
     /// ja: 名前空間を open すると、その名前空間を省いた名前を候補に返す
-    /// en: Returns names without the namespace prefix when the namespace is opened
     #[story("D5")]
     #[test]
-    fn returns_names_without_the_namespace_prefix_when_the_namespace_is_opened() {
+    fn 名前空間を_open_すると_その名前空間を省いた名前を候補に返す() {
         let mut repl = Driver::new();
         repl.feed(&["open Lean"]);
         assert!(
@@ -476,29 +438,26 @@ mod opened_namespaces {
     }
 
     /// ja: 名前空間を open していなければ、名前空間を省いた名前を候補に返さない
-    /// en: Does not return names without the namespace prefix if the namespace is not opened
     #[story("D5")]
     #[test]
-    fn does_not_return_names_without_the_namespace_prefix_if_the_namespace_is_not_opened() {
+    fn 名前空間を_open_していなければ_名前空間を省いた名前を候補に返さない() {
         let mut repl = Driver::new();
         assert!(repl.repl.complete_names("Json.pa").is_empty());
     }
 
     /// ja: open X in を実行したあとは、名前空間を省いた名前を候補に返さない
-    /// en: Does not return names without the namespace prefix after open X in runs
     #[story("D5")]
     #[test]
-    fn does_not_return_names_without_the_namespace_prefix_after_open_x_in_runs() {
+    fn open_x_in_を実行したあとは_名前空間を省いた名前を候補に返さない() {
         let mut repl = Driver::new();
         repl.feed(&["open Lean in #check 1"]);
         assert!(repl.repl.complete_names("Json.pa").is_empty());
     }
 
     /// ja: hiding を付けて open すると、隠した名前を外し、ほかの名前を返す
-    /// en: Omits hidden names but returns the others when a namespace is opened with hiding
     #[story("D5")]
     #[test]
-    fn omits_hidden_names_but_returns_the_others_when_a_namespace_is_opened_with_hiding() {
+    fn hiding_を付けて_open_すると_隠した名前を外し_ほかの名前を返す() {
         let mut repl = Driver::new();
         repl.feed(&["open Lean hiding Json"]);
         let names = repl.repl.complete_names("Js");
@@ -507,11 +466,9 @@ mod opened_namespaces {
     }
 
     /// ja: 別の名前を隠して 2 回 open すると、どちらの名前も返す
-    /// en: Returns both hidden names when a namespace is opened twice hiding a different name each time
     #[story("D5")]
     #[test]
-    fn returns_both_hidden_names_when_a_namespace_is_opened_twice_hiding_a_different_name_each_time()
-     {
+    fn 別の名前を隠して_2_回_open_すると_どちらの名前も返す() {
         // 2 回目の open Lean は JsonNumber だけを隠すので、Json はソースに書ける。
         let mut repl = Driver::new();
         repl.feed(&["open Lean hiding Json", "open Lean hiding JsonNumber"]);
@@ -521,10 +478,9 @@ mod opened_namespaces {
     }
 
     /// ja: 名前を指定して open すると、指定した名前だけを名前空間を省いて返す
-    /// en: Returns only the listed names without the namespace prefix when open lists names
     #[story("D5")]
     #[test]
-    fn returns_only_the_listed_names_without_the_namespace_prefix_when_open_lists_names() {
+    fn 名前を指定して_open_すると_指定した名前だけを名前空間を省いて返す() {
         let mut repl = Driver::new();
         repl.feed(&["open Nat (succ_le_succ)"]);
         let names = repl.repl.complete_names("succ_le");
@@ -533,11 +489,9 @@ mod opened_namespaces {
     }
 
     /// ja: open すると、protected でない名前だけを名前空間を省いて返す
-    /// en: Returns only non-protected names without the namespace prefix when the namespace is opened
     #[story("D5")]
     #[test]
-    fn returns_only_non_protected_names_without_the_namespace_prefix_when_the_namespace_is_opened()
-    {
+    fn open_すると_protected_でない名前だけを名前空間を省いて返す() {
         // Nat.add_comm は protected なので `open Nat` しても add_comm とは書けない。
         let mut repl = Driver::new();
         repl.feed(&["open Nat"]);
@@ -555,10 +509,9 @@ mod opened_namespaces {
     }
 
     /// ja: namespace を実行すると、その名前空間の名前を、名前空間を省いて返す
-    /// en: Returns names of a namespace without its prefix when a namespace command has run
     #[story("D5")]
     #[test]
-    fn returns_names_of_a_namespace_without_its_prefix_when_a_namespace_command_has_run() {
+    fn namespace_を実行すると_その名前空間の名前を_名前空間を省いて返す() {
         let mut repl = Driver::new();
         repl.feed(&["namespace Lean.Json"]);
         assert!(

@@ -131,29 +131,26 @@ def engine_pids(km):
     return [int(p) for p in got.stdout.split()]
 
 
-def describe_running_cells():
+def describe_セルの実行():
     """
     ja: セルの実行
-    en: Running cells
     """
 
     @story("J1")
-    def shows_the_value_when_a_cell_with_eval_runs(kernel):
+    def eval_のセルを実行すると値を表示する(kernel):
         """
         ja: #eval のセルを実行すると値を表示する
-        en: Shows the value when a cell with #eval runs
         """
         status, out, _ = run(kernel, "#eval 1 + 1")
         assert status == "ok"
         assert shows(out, "2"), out
 
     @story("J1")
-    def shows_the_value_when_a_cell_evaluates_a_function_declared_in_the_previous_cell(
+    def 前のセルで宣言した関数を次のセルで評価すると値を表示する(
         kernel,
     ):
         """
         ja: 前のセルで宣言した関数を次のセルで評価すると値を表示する
-        en: Shows the value when a cell evaluates a function declared in the previous cell
         """
         cell = """\
 def fib : Nat → Nat
@@ -166,10 +163,9 @@ def fib : Nat → Nat
         assert shows(out, "55"), out
 
     @story("J1")
-    def sets_the_status_to_error_when_a_cell_with_an_error_runs(kernel):
+    def エラーになるセルを実行すると_status_が_error_になる(kernel):
         """
         ja: エラーになるセルを実行すると status が error になる
-        en: Sets the status to error when a cell with an error runs
         """
         # status が error なら、「すべて実行」はそのセルで止まる。
         status, _, err = run(kernel, "#eval (1 : String)")
@@ -177,22 +173,20 @@ def fib : Nat → Nat
         assert "error" in err.lower() or "failed" in err.lower(), err
 
     @story("J1")
-    def returns_ok_without_showing_anything_when_a_silent_cell_runs(kernel):
+    def silent_のセルを実行すると_何も表示せずに_ok_を返す(kernel):
         """
         ja: silent のセルを実行すると、何も表示せずに ok を返す
-        en: Returns ok without showing anything when a silent cell runs
         """
         status, streams = run_silent(kernel, "#eval 3 + 4")
         assert status == "ok"
         assert streams == []
 
     @story("J1")
-    def returns_ok_without_showing_anything_when_a_process_from_an_earlier_cell_writes_during_a_silent_cell(
+    def 前のセルで起動したプロセスが_silent_のセルの実行中に出力すると_何も表示せずに_ok_を返す(
         kernel,
     ):
         """
         ja: 前のセルで起動したプロセスが silent のセルの実行中に出力すると、何も表示せずに ok を返す
-        en: Returns ok without showing anything when a process from an earlier cell writes during a silent cell
         """
         # 1 秒後に stderr に書くプロセスを起動し、その間に silent のセルを実行する。
         # カーネルが fd 2 の出力を取り込んでいると、その出力は実行中のセルに表示される。
@@ -207,12 +201,11 @@ def fib : Nat → Nat
         assert streams == []
 
     @story("J1", "E3")
-    def replaces_the_sorry_in_the_theorem_when_the_proof_is_finished_in_proof_mode(
+    def 証明モードで証明を完了すると_定理の_sorry_を置き換える(
         kernel,
     ):
         """
         ja: 証明モードで証明を完了すると、定理の sorry を置き換える
-        en: Replaces the sorry in the theorem when the proof is finished in proof mode
         """
         run(kernel, "theorem cell_t : 1 + 1 = 2 := by sorry")
         run(kernel, ":prove")
@@ -224,12 +217,11 @@ def fib : Nat → Nat
         assert "sorryAx" not in out, out
 
     @story("J1", "E1")
-    def runs_a_tactic_together_with_the_next_line_when_its_bracket_is_not_closed_in_proof_mode(
+    def 証明モードで括弧を閉じていないタクティクを送ると_次の行と合わせて実行する(
         kernel,
     ):
         """
         ja: 証明モードで括弧を閉じていないタクティクを送ると、次の行と合わせて実行する
-        en: Runs a tactic together with the next line when its bracket is not closed in proof mode
         """
         run(
             kernel,
@@ -244,12 +236,11 @@ def fib : Nat → Nat
         assert "sorryAx" not in out, out
 
     @story("J1")
-    def shows_the_value_without_changing_the_string_when_a_cell_with_a_multi_line_string_runs(
+    def 複数行の文字列を含む式のセルを実行すると_文字列を変えずに値を表示する(
         kernel,
     ):
         """
         ja: 複数行の文字列を含む式のセルを実行すると、文字列を変えずに値を表示する
-        en: Shows the value without changing the string when a cell with a multi-line string runs
         """
         # #eval に包むときに 2 行目の先頭に空白を足すと、文字列の値が変わる。
         status, out, err = run(kernel, '"Hello\nWorld".length')
@@ -257,12 +248,11 @@ def fib : Nat → Nat
         assert shows(out, "11"), out
 
     @story("J1", "E3")
-    def replaces_the_sorry_with_the_multi_line_string_unchanged_when_it_is_sent_with_exact_in_proof_mode(
+    def 証明モードで複数行の文字列を_exact_で送ると_その文字列のまま_sorry_を置き換える(
         kernel,
     ):
         """
         ja: 証明モードで複数行の文字列を exact で送ると、その文字列のまま sorry を置き換える
-        en: Replaces the sorry with the multi-line string unchanged when it is sent with exact in proof mode
         """
         run(kernel, "def cell_greeting : String := by sorry")
         run(kernel, ":prove")
@@ -272,12 +262,11 @@ def fib : Nat → Nat
         assert shows(out, "11"), out
 
     @story("J1", "E1")
-    def says_the_unfinished_input_was_discarded_and_keeps_the_previous_tactic_when_a_command_is_sent_before_its_continuation_is_finished_in_proof_mode(
+    def 証明モードでタクティクの続きを書きかけたままコマンドを送ると_書きかけの入力を捨てたと表示し_直前のタクティクを残す(
         kernel,
     ):
         """
         ja: 証明モードでタクティクの続きを書きかけたままコマンドを送ると、書きかけの入力を捨てたと表示し、直前のタクティクを残す
-        en: Says the unfinished input was discarded and keeps the previous tactic when a command is sent before its continuation is finished in proof mode
         """
         # インデントした行は直前のタクティクの続きとして読み直すので、直前の
         # タクティクを一度取り消す。続きを書かずにやめたら、取り消しを戻す。
@@ -292,12 +281,11 @@ def fib : Nat → Nat
         assert status == "ok", err
 
     @story("J1", "E1")
-    def runs_every_tactic_and_completes_the_proof_when_tactics_separated_by_semicolons_are_sent_in_proof_mode(
+    def 証明モードでセミコロンで区切ったタクティクを送ると_すべて実行して証明を完了する(
         kernel,
     ):
         """
         ja: 証明モードでセミコロンで区切ったタクティクを送ると、すべて実行して証明を完了する
-        en: Runs every tactic and completes the proof when tactics separated by semicolons are sent in proof mode
         """
         run(kernel, "theorem cell_semi : 1 = 1 ∧ 2 = 2 := by sorry")
         run(kernel, ":prove")
@@ -305,12 +293,11 @@ def fib : Nat → Nat
         assert "証明完了" in out, out + err
 
     @story("J1", "E1")
-    def shows_a_parse_error_at_the_position_in_the_input_when_an_unparsable_tactic_is_sent_in_proof_mode(
+    def 証明モードで読めないタクティクを送ると_入力の中の位置でパースエラーを表示する(
         kernel,
     ):
         """
         ja: 証明モードで読めないタクティクを送ると、入力の中の位置でパースエラーを表示する
-        en: Shows a parse error at the position in the input when an unparsable tactic is sent in proof mode
         """
         run(kernel, "theorem cell_paren : 1 = 1 := by sorry")
         run(kernel, ":prove")
@@ -320,24 +307,22 @@ def fib : Nat → Nat
         assert "<input>:1:12" in out + err, out + err
 
     @story("J1")
-    def evaluates_a_raw_string_across_two_lines_as_one_string_with_a_newline_when_its_cell_runs(
+    def raw_文字列が_2_行にわたるセルを実行すると_改行を含む_1_つの文字列として評価する(
         kernel,
     ):
         """
-        ja: 2 行にわたる raw 文字列を含むセルを実行すると、改行を含む 1 つの文字列として評価する
-        en: Evaluates a raw string across two lines as one string with a newline when its cell runs
+        ja: raw 文字列が 2 行にわたるセルを実行すると、改行を含む 1 つの文字列として評価する
         """
         status, out, err = run(kernel, '#eval r#"a\nb"#.length')
         assert status == "ok", err
         assert shows(out, "3"), out
 
     @story("J1")
-    def fails_showing_is_missing_and_runs_the_next_cell_when_a_cell_leaves_a_multi_line_block_open(
+    def 複数行のブロックを閉じないセルを実行すると_が無いと表示して失敗し_次のセルを実行する(
         kernel,
     ):
         """
         ja: 複数行のブロックを閉じないセルを実行すると、:} が無いと表示して失敗し、次のセルを実行する
-        en: Fails showing :} is missing and runs the next cell when a cell leaves a multi-line block open
         """
         status, out, err = run(kernel, ":{\ndef unclosed := 1")
         assert status == "error", out
@@ -347,12 +332,11 @@ def fib : Nat → Nat
         assert shows(out, "5"), out
 
     @story("J1")
-    def shows_stdout_and_stderr_in_the_cell_with_status_ok_when_a_command_run_with_exits_with_a_nonzero_code(
+    def で実行したコマンドが_0_以外の終了コードで終わると_status_を_ok_にして_その_stdout_と_stderr_をセルに表示する(
         kernel,
     ):
         """
         ja: :! で実行したコマンドが 0 以外の終了コードで終わると、status を ok にして、その stdout と stderr をセルに表示する
-        en: Shows stdout and stderr in the cell with status ok when a command run with :! exits with a nonzero code
         """
         status, out, err = run(kernel, ":! echo to-out; echo to-err >&2; exit 3")
         assert status == "ok"  # 終了コードは見ない (端末と同じ)
@@ -360,22 +344,20 @@ def fib : Nat → Nat
         assert err == "to-err\n", err
 
     @story("J1", "C7")
-    def shows_the_abbreviations_for_a_symbol_in_the_cell_when_abbrev_runs_with_it(
+    def abbrev_に記号を付けて実行すると_その記号の略記をセルに表示する(
         kernel,
     ):
         """
         ja: :abbrev に記号を付けて実行すると、その記号の略記をセルに表示する
-        en: Shows the abbreviations for a symbol in the cell when :abbrev runs with it
         """
         status, out, _ = run(kernel, ":abbrev →")
         assert status == "ok"
         assert "\\to" in out, out
 
     @story("J1", "D4")
-    def fails_showing_a_pattern_is_needed_when_loogle_runs_without_a_pattern(kernel):
+    def パターンを付けずに_loogle_を実行すると_パターンが必要と表示して失敗する(kernel):
         """
         ja: パターンを付けずに :loogle を実行すると、パターンが必要と表示して失敗する
-        en: Fails showing a pattern is needed when :loogle runs without a pattern
         """
         # 引数を確かめたところで止まるので、loogle には問い合わせない。
         status, _, err = run(kernel, ":loogle")
@@ -383,12 +365,11 @@ def fib : Nat → Nat
         assert "パターンが必要" in err, err
 
     @story("J1")
-    def shows_that_it_does_nothing_in_a_notebook_and_runs_the_next_cell_when_q_runs(
+    def q_を実行すると_ノートブックでは何もしないと表示し_次のセルを実行する(
         kernel,
     ):
         """
         ja: :q を実行すると、ノートブックでは何もしないと表示し、次のセルを実行する
-        en: Shows that it does nothing in a notebook and runs the next cell when :q runs
         """
         _, out, _ = run(kernel, ":q")
         assert "ノートブックでは何もしない" in out, out
@@ -396,12 +377,11 @@ def fib : Nat → Nat
         assert shows(out, "6"), out
 
     @story("J1")
-    def evaluates_the_expression_without_changing_the_string_when_a_cell_has_a_string_with_a_form_feed(
+    def 改ページの文字を含む文字列の式のセルを実行すると_文字列を変えずに式として評価する(
         kernel,
     ):
         """
         ja: 改ページの文字を含む文字列の式のセルを実行すると、文字列を変えずに式として評価する
-        en: Evaluates the expression without changing the string when a cell has a string with a form feed
         """
         # 完結の判定に送る文字列リテラルに \f と書くと、Lean が読めずに判定が
         # エラーになり、式を宣言として送ってしまう。#eval に包むときに \f を行の
@@ -411,17 +391,15 @@ def fib : Nat → Nat
         assert shows(out, "3"), out
 
 
-def describe_completion():
+def describe_補完():
     """
     ja: 補完
-    en: Completion
     """
 
     @story("J2", "D1")
-    def offers_constant_names_as_candidates_when_a_partial_name_is_completed(kernel):
+    def 名前の途中で補完すると_定数名を候補に出す(kernel):
         """
         ja: 名前の途中で補完すると、定数名を候補に出す
-        en: Offers constant names as candidates when a partial name is completed
         """
         run(kernel, "#eval 0")  # エンジンを起動しておく
         head, matches = complete(kernel, "#check Nat.add_c")
@@ -429,10 +407,9 @@ def describe_completion():
         assert "Nat.add_comm" in matches, matches
 
     @story("J2", "D1")
-    def removes_the_name_from_the_candidates_when_undo_undoes_its_declaration(kernel):
+    def undo_で宣言を取り消すと_その名前を候補から外す(kernel):
         """
         ja: :undo で宣言を取り消すと、その名前を候補から外す
-        en: Removes the name from the candidates when :undo undoes its declaration
         """
         run(kernel, "def undoneOnly := 1")
         assert "undoneOnly" in complete(kernel, "#check undoneO")[1]
@@ -441,12 +418,11 @@ def describe_completion():
         assert "undoneOnly" not in matches, matches
 
     @story("J2", "D1")
-    def offers_the_added_name_as_a_candidate_but_not_the_undone_one_when_a_declaration_is_added_after_undo(
+    def undo_のあとに宣言を_1_つ足すと_足した名前を候補に出し_取り消した名前は出さない(
         kernel,
     ):
         """
         ja: :undo のあとに宣言を 1 つ足すと、足した名前を候補に出し、取り消した名前は出さない
-        en: Offers the added name as a candidate but not the undone one when a declaration is added after :undo
         """
         # 宣言の数だけを見ると、取り消す前の名前を使い続ける。
         run(kernel, "def swappedA := 1")
@@ -458,36 +434,33 @@ def describe_completion():
         assert "swappedA" not in matches, matches
 
     @story("J2", "C5")
-    def offers_the_symbol_as_the_first_candidate_when_an_abbreviation_is_completed(
+    def 略記を補完すると_その記号を最初の候補に出す(
         kernel,
     ):
         """
         ja: 略記を補完すると、その記号を最初の候補に出す
-        en: Offers the symbol as the first candidate when an abbreviation is completed
         """
         head, matches = complete(kernel, "theorem x : p \\to")
         assert head == "\\to"
         assert matches[0] == "→", matches
 
     @story("J2", "H1")
-    def offers_command_names_starting_with_the_typed_part_as_candidates_when_completing_a_command_name(
+    def コマンド名の途中で補完すると_入力した部分で始まるコマンド名を候補に出す(
         kernel,
     ):
         """
         ja: コマンド名の途中で補完すると、入力した部分で始まるコマンド名を候補に出す
-        en: Offers command names starting with the typed part as candidates when completing a command name
         """
         head, matches = complete(kernel, ":re")
         assert head == "re"
         assert matches == ["reload", "reset", "restart"], matches
 
     @story("J2", "B4")
-    def offers_only_lean_files_as_candidates_when_the_path_after_l_on_a_cell_s_second_line_is_completed(
+    def セルの_2_行目の_l_の後ろを補完すると_lean_のファイルだけを候補に出す(
         kernel,
     ):
         """
         ja: セルの 2 行目の :l の後ろを補完すると、.lean のファイルだけを候補に出す
-        en: Offers only .lean files as candidates when the path after :l on a cell's second line is completed
         """
         run(
             kernel, ":! touch cell.lean cell.md"
@@ -505,85 +478,75 @@ def jupyter(text):
     return leani.kernel.jupyter_matches(text, list(got))
 
 
-def describe_completions_in_the_jupyter_form():
+def describe_jupyter_の補完の形():
     """
     ja: Jupyter の補完の形
-    en: Completions in the Jupyter form
     """
 
     @story("J2", "B5")
     @pytest.mark.usefixtures("place")
-    def turns_a_candidate_with_only_the_rest_of_a_word_into_the_whole_word():
+    def 続きの文字だけの候補は_入力済みの部分を含めた語全体に直す():
         """
         ja: 続きの文字だけの候補は、入力済みの部分を含めた語全体に直す
-        en: Turns a candidate with only the rest of a word into the whole word
         """
         assert jupyter(":! leanf") == (len(":! "), ["leanfoo"])
         assert jupyter(":! cat bin/leanf") == (len(":! cat bin/"), ["leanfoo"])
 
     @story("J2", "B4")
     @pytest.mark.usefixtures("place")
-    def appends_a_slash_to_a_directory_candidate():
+    def ディレクトリの候補の後ろに_を付ける():
         """
         ja: ディレクトリの候補の後ろに / を付ける
-        en: Appends a slash to a directory candidate
         """
         assert jupyter(":l ") == (len(":l "), ["bin/", "notes.lean"])
 
     @story("J2", "D1")
-    def replaces_the_whole_typed_name_with_a_constant_name_candidate():
+    def 定数名の候補は_入力した名前全体を置き換える():
         """
         ja: 定数名の候補は、入力した名前全体を置き換える
-        en: Replaces the whole typed name with a constant name candidate
         """
         assert jupyter("#check Nat.su") == (len("#check "), ["Nat.succ"])
 
     @story("J2", "D1")
-    def replaces_only_the_name_after_an_escape_in_a_string_with_a_constant_name_candidate():
+    def 文字列のエスケープの後ろにある名前だけを定数名の候補で置き換える():
         """
         ja: 文字列のエスケープの後ろにある名前だけを定数名の候補で置き換える
-        en: Replaces only the name after an escape in a string with a constant name candidate
         """
         # `\n",Nat.su` で始まる略記は無いので、`\` から後ろは略記ではない。
         text = '#eval ("a\\n",Nat.su'
         assert jupyter(text) == (len(text) - len("Nat.su"), ["Nat.succ"])
 
     @story("J2", "D1")
-    def replaces_only_the_part_after_a_symbol_before_a_name_with_a_constant_name_candidate():
+    def 名前の前に記号があると_記号の後ろだけを定数名の候補で置き換える():
         """
         ja: 名前の前に記号があると、記号の後ろだけを定数名の候補で置き換える
-        en: Replaces only the part after a symbol before a name with a constant name candidate
         """
         assert jupyter("#check @Nat.su") == (len("#check @"), ["Nat.succ"])
 
     @story("J2", "D1")
-    def replaces_only_the_part_after_a_character_not_allowed_in_lean_names_with_a_constant_name_candidate():
+    def 名前の前に_lean_の名前に使えない文字があると_その文字の後ろだけを定数名の候補で置き換える():
         """
         ja: 名前の前に Lean の名前に使えない文字があると、その文字の後ろだけを定数名の候補で置き換える
-        en: Replaces only the part after a character not allowed in Lean names with a constant name candidate
         """
         assert jupyter("#check 定理Nat.su") == (len("#check 定理"), ["Nat.succ"])
 
     @story("J2")
-    def returns_the_cursor_position_and_an_empty_list_if_there_is_no_candidate():
+    def 候補が無ければ_カーソルの位置と空の一覧を返す():
         """
         ja: 候補が無ければ、カーソルの位置と空の一覧を返す
-        en: Returns the cursor position and an empty list if there is no candidate
         """
         assert jupyter(":env ") == (len(":env "), [])
 
 
-def describe_engine_crashes_and_interrupts():
+def describe_エンジンの異常終了と中断():
     """
     ja: エンジンの異常終了と中断
-    en: Engine crashes and interrupts
     """
 
     @story("J3", "F1")
-    def keeps_earlier_declarations_for_the_next_cell_when_the_engine_crashes(kernel):
+    def エンジンが異常終了すると_それまでの宣言を残して次のセルを実行する(kernel):
         """
         ja: エンジンが異常終了すると、それまでの宣言を残して次のセルを実行する
-        en: Keeps earlier declarations for the next cell when the engine crashes
         """
         km, _ = kernel
         run(kernel, "def kept := 41")
@@ -596,12 +559,11 @@ def describe_engine_crashes_and_interrupts():
         assert shows(out, "42"), out
 
     @story("J3", "A4")
-    def stops_the_evaluation_fails_the_cell_restarts_the_engine_and_replays_earlier_declarations_when_it_is_interrupted(
+    def 評価の途中で中断すると_評価を止めてセルを失敗させ_エンジンを再起動してそれまでの宣言を再実行する(
         kernel, tmp_path
     ):
         """
         ja: 評価の途中で中断すると、評価を止めてセルを失敗させ、エンジンを再起動してそれまでの宣言を再実行する
-        en: Stops the evaluation, fails the cell, restarts the engine and replays earlier declarations when it is interrupted
         """
         km, kc = kernel
         run(kernel, "def before := 5")
@@ -639,10 +601,9 @@ def execute(k, code="1"):
     return asyncio.run(k.do_execute(code, False))["status"]
 
 
-def describe_startup_and_restart_failures():
+def describe_起動と再起動の失敗():
     """
     ja: 起動と再起動の失敗
-    en: Startup and restart failures
     """
 
     @pytest.fixture
@@ -657,12 +618,11 @@ def describe_startup_and_restart_failures():
         return leani.kernel.LeaniKernel(), make, fake
 
     @story("J1", "G4")
-    def fails_the_cell_with_the_error_and_retries_startup_in_the_next_cell_if_the_config_has_an_error(
+    def 設定にエラーがあると_エラーを表示してセルを失敗させ_次のセルで起動をやり直す(
         direct, mocker, capsys
     ):
         """
         ja: 設定にエラーがあると、エラーを表示してセルを失敗させ、次のセルで起動をやり直す
-        en: Fails the cell with the error and retries startup in the next cell if the config has an error
         """
         k, make, _ = direct
         mocker.patch.object(
@@ -679,12 +639,11 @@ def describe_startup_and_restart_failures():
         assert make.called
 
     @story("J3")
-    def fails_the_cell_with_the_error_and_retries_startup_in_the_next_cell_when_the_engine_does_not_start(
+    def エンジンが起動しないと_エラーを表示してセルを失敗させ_次のセルで起動をやり直す(
         direct, capsys
     ):
         """
         ja: エンジンが起動しないと、エラーを表示してセルを失敗させ、次のセルで起動をやり直す
-        en: Fails the cell with the error and retries startup in the next cell when the engine does not start
         """
         k, make, fake = direct
         make.side_effect = [leani.types.EngineDied("起動しない"), fake]
@@ -701,12 +660,11 @@ def describe_startup_and_restart_failures():
             leani.types.EnvLost("main にも戻れなくなった"),
         ],
     )
-    def fails_the_cell_and_starts_the_engine_again_in_the_next_cell_when_a_restart_fails_or_env_cannot_return_to_the_original_environment(
+    def エンジンの再起動に失敗するか_env_で元の環境にも戻れなくなると_セルを失敗させ_次のセルでエンジンを起動し直す(
         direct, capsys, exc
     ):
         """
         ja: エンジンの再起動に失敗するか、:env で元の環境にも戻れなくなると、セルを失敗させ、次のセルでエンジンを起動し直す
-        en: Fails the cell and starts the engine again in the next cell when a restart fails or :env cannot return to the original environment
         """
         k, make, fake = direct
         execute(k)
@@ -720,12 +678,11 @@ def describe_startup_and_restart_failures():
         assert make.call_count == 2
 
     @story("J3")
-    def fails_the_cell_with_an_internal_error_discards_the_unfinished_block_and_keeps_the_session_when_an_unexpected_exception_occurs(
+    def 想定外の例外が起きると_内部エラーと表示してセルを失敗させ_入力中のブロックを捨ててセッションを残す(
         direct, capsys
     ):
         """
         ja: 想定外の例外が起きると、内部エラーと表示してセルを失敗させ、入力中のブロックを捨ててセッションを残す
-        en: Fails the cell with an internal error, discards the unfinished block and keeps the session when an unexpected exception occurs
         """
         k, _, fake = direct
         execute(k)
@@ -736,10 +693,9 @@ def describe_startup_and_restart_failures():
         assert fake.discard.called
 
 
-def describe_lean_version():
+def describe_lean_のバージョン():
     """
     ja: Lean のバージョン
-    en: Lean version
     """
     # 起動の用意も別のプロセスでは確かめられないので、lean を差し替えて boot を
     # 直接呼ぶ。
@@ -752,23 +708,21 @@ def describe_lean_version():
         return run
 
     @story("J1", "G3")
-    def runs_lean_without_a_timeout_and_returns_the_version_it_prints_when_looking_up_the_local_toolchain(
+    def 手元の_toolchain_を調べると_時間を区切らずに_lean_を実行し_lean_が表示したバージョンを返す(
         lean,
     ):
         """
         ja: 手元の toolchain を調べると、時間を区切らずに lean を実行し、lean が表示したバージョンを返す
-        en: Runs lean without a timeout and returns the version it prints when looking up the local toolchain
         """
         assert leani.boot.local_toolchain() == "leanprover/lean4:v4.34.0"
         assert "timeout" not in lean.call_args.kwargs
 
     @story("J1", "G3")
-    def replaces_stable_with_the_version_that_the_stable_lean_reports_if_the_project_uses_stable(
+    def プロジェクトの_toolchain_が_stable_なら_stable_の_lean_が示すバージョンに置き換える(
         lean, tmp_path
     ):
         """
         ja: プロジェクトの toolchain が stable なら、stable の lean が示すバージョンに置き換える
-        en: Replaces stable with the version that the stable lean reports if the project uses stable
         """
         (tmp_path / "lean-toolchain").write_text("leanprover/lean4:stable\n")
         cfg = leani.config.EnvConfig.make("t", project=str(tmp_path))
@@ -780,12 +734,11 @@ def describe_lean_version():
         ]
 
     @story("J1", "G3")
-    def returns_the_value_in_the_lean_toolchain_of_the_engine_directory_as_it_is_without_running_lean_if_the_config_sets_the_engine(
+    def 設定でエンジンを指定してあれば_エンジンのディレクトリの_lean_toolchain_の値が_stable_でもそのまま返し_lean_を実行しない(
         lean, tmp_path
     ):
         """
         ja: 設定でエンジンを指定してあれば、エンジンのディレクトリの lean-toolchain の値が stable でもそのまま返し、lean を実行しない
-        en: Returns the value in the lean-toolchain of the engine directory as it is without running lean if the config sets the engine
         """
         (tmp_path / "lean-toolchain").write_text("leanprover/lean4:stable\n")
         cfg = leani.config.EnvConfig.make("t", engine=str(tmp_path))
@@ -793,19 +746,17 @@ def describe_lean_version():
         lean.assert_not_called()
 
 
-def describe_registering_the_kernel():
+def describe_カーネルの登録():
     """
     ja: カーネルの登録
-    en: Registering the kernel
     """
 
     @story("J1")
-    def writes_a_kernel_json_that_starts_leani_kernel_with_the_current_python_and_sets_force_color_to_1_when_install_runs(
+    def install_を実行すると_今の_python_で_leani_kernel_を起動し_force_color_を_1_にする_kernel_json_を書く(
         tmp_path,
     ):
         """
         ja: install を実行すると、今の Python で leani.kernel を起動し、FORCE_COLOR を 1 にする kernel.json を書く
-        en: Writes a kernel.json that starts leani.kernel with the current Python and sets FORCE_COLOR to 1 when install runs
         """
         env = dict(os.environ, JUPYTER_DATA_DIR=str(tmp_path), PYTHONPATH=SRC)
         subprocess.run(
@@ -816,19 +767,17 @@ def describe_registering_the_kernel():
         assert spec["env"] == {"FORCE_COLOR": "1"}
 
 
-def describe_correspondence_with_spec():
+def describe_spec_との対応():
     """
     ja: SPEC との対応
-    en: Correspondence with SPEC
     """
 
     @story("X1")
-    def fails_the_run_and_shows_only_the_names_of_tests_spec_cannot_list_when_pytest_finds_such_tests(
+    def spec_に載らない形のテストがあると_pytest_の実行を失敗させ_そのテストの名前だけを表示する(
         pytester,
     ):
         """
         ja: SPEC に載らない形のテストがあると、pytest の実行を失敗させ、そのテストの名前だけを表示する
-        en: Fails the run and shows only the names of tests SPEC cannot list when pytest finds such tests
         """
         pytester.makepyfile(
             test_forms="""
@@ -862,10 +811,9 @@ def describe_correspondence_with_spec():
             assert name not in out
 
     @story("X1")
-    def fails_the_run_when_a_test_is_skipped_or_marked_as_expected_to_fail(pytester):
+    def skip_したテストか_xfail_のテストがあると_そのテストを失敗にする(pytester):
         """
         ja: skip したテストか xfail のテストがあると、そのテストを失敗にする
-        en: Fails the run when a test is skipped or marked as expected to fail
         """
         pytester.makepyfile(
             test_skips="""

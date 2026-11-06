@@ -36,7 +36,7 @@ finish:
     git branch -d "$branch"
     hooks after-finish "$old" "$head"
 
-# 整形し、SPEC.ja.md と SPEC.en.md を生成し直す。.claude/ は書き換えない
+# 整形し、SPEC.ja.md を生成し直す。.claude/ は書き換えない
 fix:
     uv run ruff check --fix-only .
     uv run ruff format .

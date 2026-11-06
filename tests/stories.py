@@ -1,7 +1,7 @@
 """ストーリーの指定と、テストが SPEC に載る形かの確認。
 
 crates/spec は tests/test_*.py を行単位で読み、describe_ の中で @story を付けた
-関数だけを SPEC (SPEC.ja.md と SPEC.en.md) に載せる。conftest.py はこのモジュールの hook を使う。
+関数だけを SPEC (SPEC.ja.md) に載せる。conftest.py はこのモジュールの hook を使う。
 """
 
 import os
