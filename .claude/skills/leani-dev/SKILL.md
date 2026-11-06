@@ -12,19 +12,18 @@ description: leani に機能を足す、動作を変える、不具合を直す�
 
 担当が「スクリプト」の手順では、`just` のレシピを実行して結果を読む。AI は同じことを手で行わない。
 
-| 手順                                                                                   | 担当            |
-| -------------------------------------------------------------------------------------- | --------------- |
-| 1. `just status` で、今の枝と、手順から外れていることの知らせを見る                    | スクリプト      |
-| 2. `just start <枝の名前>` で、`main-rs` から枝を切る                                  | スクリプト      |
-| 3. `stories.toml` にストーリーを足すか、既にあるストーリーを選ぶ                       | AI              |
-| 4. テストを書き、`cargo nextest run <名前>` でテストが失敗することを確かめる           | AI              |
-| 5. テストの文を、スキル `leani-test-text` で見直す                                     | スクリプトと AI |
-| 6. 実装を書き、`cargo nextest run <名前>` でテストが通ることを確かめる                 | AI              |
-| 7. 文書を変えたら、スキル `leani-docs-sync` で、もう片方の言語の文書に同じ変更を入れる | スクリプトと AI |
-| 8. `just fix` で整形し、`SPEC.ja.md` と `SPEC.en.md` を生成し直す                      | スクリプト      |
-| 9. `just check` でテストと lint をすべて実行する                                       | スクリプト      |
-| 10. Conventional Commits の形で、日本語の commit メッセージを書いて commit する        | AI              |
-| 11. `just finish` で、`main-rs` に merge して枝を消す                                  | スクリプト      |
+| 手順                                                                           | 担当            |
+| ------------------------------------------------------------------------------ | --------------- |
+| 1. `just status` で、今の枝と、手順から外れていることの知らせを見る            | スクリプト      |
+| 2. `just start <枝の名前>` で、`main-rs` から枝を切る                          | スクリプト      |
+| 3. `stories.toml` にストーリーを足すか、既にあるストーリーを選ぶ               | AI              |
+| 4. テストを書き、`cargo nextest run <名前>` でテストが失敗することを確かめる   | AI              |
+| 5. テストの文を、スキル `leani-test-text` で見直す                             | スクリプトと AI |
+| 6. 実装を書き、`cargo nextest run <名前>` でテストが通ることを確かめる         | AI              |
+| 7. `just fix` で整形し、`SPEC.ja.md` と `SPEC.en.md` を生成し直す              | スクリプト      |
+| 8. `just check` でテストと lint をすべて実行する                               | スクリプト      |
+| 9. Conventional Commits の形で、日本語の commit メッセージを書いて commit する | AI              |
+| 10. `just finish` で、`main-rs` に merge して枝を消す                          | スクリプト      |
 
 動作を変えないリファクタリングでは、3 から 5 を飛ばしてよい。
 
@@ -45,6 +44,6 @@ description: leani に機能を足す、動作を変える、不具合を直す�
 同じ知らせは、1 つのセッションの中で繰り返さない。
 
 hook は、ユーザーが `cargo install --path crates/dev-checks` でインストールした版で動く。
-`crates/dev-checks`、`crates/spec`、`crates/docs-langs-check` を変えたら、インストールし直すようにユーザーに伝える。
+`crates/dev-checks` か `crates/spec` を変えたら、インストールし直すようにユーザーに伝える。
 `just finish` も、merge で変わったファイルを見て、インストールし直しを頼む文を出す。
 AI が自分でインストールし直さない。

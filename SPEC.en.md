@@ -10,7 +10,7 @@ layer). The number of items changes only when a story or a test is added or remo
 
     cargo run -p spec
 
-47 stories, 527 tests. In parentheses: where the test is
+46 stories, 513 tests. In parentheses: where the test is
 (layer / describe).
 
 ## A. Try expressions
@@ -805,25 +805,11 @@ Not built yet.
 
 - Generates the same content as SPEC.en.md from the en lines of the tests and stories (parsing / Property list)
 
-### X3 I want people who do not read Japanese to be able to read how to use and develop leani
-
-- Returns an error naming the unchanged document when a commit changes only one document of a pair (parsing / Checking documents in two languages)
-- Returns Ok when a commit changes both documents of a pair (parsing / Checking documents in two languages)
-- Returns Ok when a commit whose message has a line starting with Docs-Langs-Skip: changes only one document of a pair (parsing / Checking documents in two languages)
-- Returns an error naming the document when it has no counterpart in the other language (parsing / Checking documents in two languages)
-- Returns Ok when a commit adds the Japanese document for a document that only had the English one (parsing / Checking documents in two languages)
-- Returns Ok when only CLAUDE.md, SPEC.ja.md and SPEC.en.md have no counterpart in the other language (parsing / Checking documents in two languages)
-- Returns the document, the other document and a diff with the added line for a working tree with a change to only the Japanese document (parsing / Documents changed on one side)
-- Returns the document with a text about the commit naming the other document for a commit that changes only the Japanese document (parsing / Documents changed on one side)
-- Returns an empty list for a branch that adds a new document in English and then in Japanese in separate commits (parsing / Documents changed on one side)
-- Returns the two commits for a branch that changes an existing document in English and then in Japanese in separate commits (parsing / Documents changed on one side)
-
 ### X4 I want the AI to be told when it leaves the development workflow, so that it comes back to the workflow
 
 - Returns only a notice to create a branch for a working tree on main-rs with changes to code and tests (parsing / Notices made from the working tree)
 - Returns a notice to write tests first for a working tree on a branch with changes to code but not to tests (parsing / Notices made from the working tree)
 - Returns an empty list for a working tree on a branch with changes to code and tests (parsing / Notices made from the working tree)
-- Returns a notice naming the other document for a working tree on a branch with a change to only one document of a pair (parsing / Notices made from the working tree)
 - Returns an empty list for a working tree on main-rs with changes only to files whose names start with a dot (parsing / Notices made from the working tree)
 - Returns a reply with only the notices about the file for PostToolUse input that edits the file (parsing / Replies to hooks)
 - Returns a reply that blocks with the notices as the reason for Stop input (parsing / Replies to hooks)
@@ -850,15 +836,8 @@ Not built yet.
 - Returns an error if HEAD differs from the recorded commit (parsing / Checks before merging)
 - Returns Ok without comparing HEAD if there is no recorded commit (parsing / Checks before merging)
 - Returns subjects that do not start with a type such as feat: and subjects with no Japanese characters, in the original order (parsing / Checks of commit subjects)
-- Returns a request to run cargo install --path crates/dev-checks if a file under crates/dev-checks, crates/spec or crates/docs-langs-check, Cargo.toml or Cargo.lock changed (parsing / Guidance after a merge)
+- Returns a request to run cargo install --path crates/dev-checks if a file under crates/dev-checks or crates/spec, Cargo.toml or Cargo.lock changed (parsing / Guidance after a merge)
 - Returns None if only other files changed (parsing / Guidance after a merge)
-- Returns the document, the other document and a diff with the added line for a working tree with a change to only the Japanese document (parsing / Documents changed on one side)
-- Returns the document with a text about the commit naming the other document for a commit that changes only the Japanese document (parsing / Documents changed on one side)
-- Returns an empty list for a branch that adds a new document in English and then in Japanese in separate commits (parsing / Documents changed on one side)
-- Returns the two commits for a branch that changes an existing document in English and then in Japanese in separate commits (parsing / Documents changed on one side)
-- Returns the term as missing if the English document lacks the English of a term added to the Japanese document (parsing / Glossary terms in translated documents)
-- Returns the term as a candidate if the English of a term added to the Japanese document is in the English document but not in the English diff (parsing / Glossary terms in translated documents)
-- Returns an empty list if a term is removed from both the Japanese and the English documents (parsing / Glossary terms in translated documents)
 - Returns the list of ng sentences, noting that the function or mod name also changes for an en: sentence, for an answer with each current sentence once (parsing / Checks of answers about test sentences)
 - Returns an error with the place of the missing sentence for an answer that lacks a current sentence (parsing / Checks of answers about test sentences)
 - Returns an error with the place of the sentence for an answer that has a sentence twice (parsing / Checks of answers about test sentences)

@@ -28,7 +28,6 @@ ureq = "3"
 
 [dev-dependencies]
 dev-checks = { path = "../dev-checks" }
-docs-langs-check = { path = "../docs-langs-check" }
 leani = { path = ".", features = ["testing"] }
 portable-pty = "0.9.0"
 proptest = "1"

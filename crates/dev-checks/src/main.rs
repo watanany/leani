@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use dev_checks::{Event, Gap, Notice, Origin, Pair};
+use dev_checks::{Event, Notice};
 use serde_json::json;
 
 fn main() -> ExitCode {
@@ -49,12 +49,6 @@ fn main() -> ExitCode {
                         text.iter().for_each(|t| println!("{t}"));
                     })
                 }
-                ["langs-diff"] => {
-                    dev_checks::langs_diff(&root).map(|found| show_langs_diff(&found))
-                }
-                ["glossary-check"] => {
-                    dev_checks::check_glossary(&root).and_then(|gaps| show_gaps(&gaps))
-                }
                 _ => Err(USAGE.to_string()),
             }
         });
@@ -69,7 +63,7 @@ fn main() -> ExitCode {
 
 const USAGE: &str = "使い方: dev-checks (post-edit | stop | status | test-texts | base \
      | can-start <名前> | can-finish [--head <commit>] | after-finish <前の commit> <後の commit> \
-     | langs-diff | glossary-check | test-texts-check | test-texts-lint | lint-ja <ファイル…>)";
+     | test-texts-check | test-texts-lint | lint-ja <ファイル…>)";
 
 /// 行を [`dev_checks::STATE`] の name に書く。
 fn save(root: &Path, name: &str, lines: &[String]) -> Result<(), String> {
@@ -153,45 +147,6 @@ fn lint_test_texts(root: &Path, script: &Path) -> Result<(), String> {
     });
     println!("ja: の文 {} 個、指摘: {} 個", sentences.len(), found.len());
     Ok(())
-}
-
-fn show_langs_diff(found: &[Pair]) {
-    if found.is_empty() {
-        println!("片方だけを変えた文書は無い");
-        return;
-    }
-    found.iter().for_each(|p| {
-        let origin = match &p.origin {
-            Origin::Tree => "作業ツリー".to_string(),
-            Origin::NewFile => "追跡していない新しいファイル。全体を読んで訳す".to_string(),
-            Origin::Commit(text) => format!("commit: {text}"),
-        };
-        println!("## {} → {} ({origin})", p.changed, p.other);
-        print!("{}", p.diff);
-        println!();
-    });
-}
-
-/// 誤りがあれば 1 で終わる。候補だけなら 0 で終わる。
-fn show_gaps(gaps: &[Gap]) -> Result<(), String> {
-    gaps.iter().for_each(|g| match g {
-        Gap::Missing { ja, en, term } => println!(
-            "誤り: {ja} に足した行に「{term}」があるのに、{en} に glossary.toml の英語の語が無い"
-        ),
-        Gap::Candidate { ja, en, term } => println!(
-            "候補: {ja} に足した行に「{term}」があるのに、{en} の足した行に glossary.toml の英語の語が無い。\
-             語だけを直した場合や、代名詞にした場合は、そのままでよい"
-        ),
-    });
-    match gaps.iter().any(|g| matches!(g, Gap::Missing { .. })) {
-        true => Err("glossary.toml の英語の語が無い英語の文書がある".to_string()),
-        false => {
-            if gaps.is_empty() {
-                println!("glossary.toml の語は、英語の文書の足した行にある");
-            }
-            Ok(())
-        }
-    }
 }
 
 fn status(root: &Path) -> Result<(), String> {

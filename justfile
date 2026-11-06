@@ -57,7 +57,6 @@ check:
     uv run mypy
     cargo clippy --all-targets -- -D warnings
     cargo run -p spec -- --check
-    cargo run -p docs-langs-check -- --check
     cargo nextest run
     uv run pytest -n auto
 
@@ -104,10 +103,3 @@ lint-ja +files:
 yomiyasu-update ref:
     sh tools/yomiyasu-update.sh {{ quote(ref) }}
 
-# 片方の言語だけを変えた文書と、その差分を出す (スキル leani-docs-sync)
-langs-diff:
-    cargo run -q -p dev-checks -- langs-diff
-
-# 日本語の文書に足した glossary.toml の語が、英語の文書にあるかを確かめる (スキル leani-docs-sync)
-glossary-check:
-    cargo run -q -p dev-checks -- glossary-check

@@ -1,12 +1,11 @@
 //! leani の開発の手順から外れたことを、Claude Code の hook で AI に知らせる。
 //!
-//! 知らせるのは次の 4 つである。どれも AI を止めるためではなく、手順に戻ってもらうための
+//! 知らせるのは次の 3 つである。どれも AI を止めるためではなく、手順に戻ってもらうための
 //! ものである。理由があれば、AI はそのまま続けてよい (DECISIONS.ja.md の
 //! 「不採用: hook で開発の手順を強制する」)。
 //!
 //! - `main-rs` か `main` の上で、直接ファイルを変えている
 //! - テストを変えずに、コードを変えている
-//! - 対の文書の片方だけを変えている
 //! - `SPEC.ja.md` か `SPEC.en.md` がテストと合っていない (Stop の hook と `status` だけで確かめる)
 //!
 //! | サブコマンド             | 使う所                                                                                                  |
@@ -19,8 +18,6 @@
 //! | `can-start <名前>`       | `just start`。枝を切ってよいかを確かめる ([`can_start`])                                                |
 //! | `can-finish [--head X]`  | `just finish`。merge してよいかを確かめる ([`can_finish`] と [`bad_subjects`])                          |
 //! | `after-finish <前> <後>` | `just finish`。merge で変わったファイルを見て、インストールし直しを頼む                                 |
-//! | `langs-diff`             | スキル leani-docs-sync。片方だけを変えた文書と、その差分を出す ([`langs_diff`])                         |
-//! | `glossary-check`         | スキル leani-docs-sync。`glossary.toml` の語の英語が、英語の文書にあるかを確かめる ([`check_glossary`]) |
 //! | `test-texts-check`       | スキル leani-test-text。AI の判断 (`test-texts.json`) を確かめる ([`check_test_texts`])                 |
 //! | `lint-ja <ファイル…>`    | `just lint-ja`。yomiyasu の lint を動かし、決まりと食い違う指摘を外す ([`kept_findings`])               |
 //! | `test-texts-lint`        | スキル leani-test-text。足した `ja:` の文を yomiyasu の lint にかける                                   |
@@ -59,7 +56,6 @@ pub struct Tree {
 pub enum Notice {
     OnBase { branch: String },
     CodeWithoutTest,
-    OneSided { changed: String, other: String },
     SpecStale(String),
 }
 
@@ -69,7 +65,6 @@ impl Notice {
         match self {
             Notice::OnBase { .. } => "on-base".to_string(),
             Notice::CodeWithoutTest => "code-without-test".to_string(),
-            Notice::OneSided { changed, .. } => format!("one-sided:{changed}"),
             Notice::SpecStale(_) => "spec-stale".to_string(),
         }
     }
@@ -85,10 +80,6 @@ impl Notice {
                  動作を変えるときは、ストーリー、テスト、実装の順に書く (DEVELOPMENT.ja.md の「作業の流れ」)。\
                  動作を変えないリファクタリングなら、このまま続けてよい。"
                 .to_string(),
-            Notice::OneSided { changed, other } => format!(
-                "{changed} を変えたが、対になる {other} を変えていない。\
-                 同じ commit で {other} にも同じ変更を入れる (スキル leani-docs-sync)。"
-            ),
             Notice::SpecStale(why) => format!(
                 "SPEC.ja.md か SPEC.en.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
                 why.lines().collect::<Vec<_>>().join(" / ")
@@ -101,7 +92,6 @@ impl Notice {
         match self {
             Notice::OnBase { .. } => counts(path),
             Notice::CodeWithoutTest => is_code(path),
-            Notice::OneSided { changed, .. } => path == changed,
             Notice::SpecStale(_) => false,
         }
     }
@@ -136,20 +126,7 @@ pub fn notices(tree: &Tree) -> Vec<Notice> {
         true => vec![Notice::CodeWithoutTest],
         false => vec![],
     };
-    let one_sided = counted
-        .iter()
-        .filter(|path| !docs_langs_check::exempt(path))
-        .filter_map(|path| docs_langs_check::partner(path).map(|other| (path, other)))
-        .filter(|(_, other)| !tree.changed.contains(other))
-        .map(|(path, other)| Notice::OneSided {
-            changed: path.to_string(),
-            other,
-        });
-    on_base
-        .into_iter()
-        .chain(untested)
-        .chain(one_sided)
-        .collect()
+    on_base.into_iter().chain(untested).collect()
 }
 
 /// 枝の名前が detached HEAD を表すか。`git branch --show-current` は空の文字列を、
@@ -246,11 +223,7 @@ fn japanese(c: char) -> bool {
 }
 
 /// hook が動かす dev-checks のコードと、それが依存する crate。
-const HOOK_SOURCES: &[&str] = &[
-    "crates/dev-checks/",
-    "crates/spec/",
-    "crates/docs-langs-check/",
-];
+const HOOK_SOURCES: &[&str] = &["crates/dev-checks/", "crates/spec/"];
 
 /// merge で changed のファイルが変わったときに、ユーザーに頼む文。hook はインストールした
 /// dev-checks で動くので、hook のコードが変わったらインストールし直してもらう。
@@ -658,176 +631,6 @@ pub fn after_finish(root: &Path, old: &str, new: &str) -> Result<Option<String>,
         ],
     )
     .map(|out| reinstall(&out.lines().map(str::to_string).collect::<Vec<_>>()))
-}
-
-/// 片方だけを変えた文書を見つけた所。
-#[derive(Debug, PartialEq)]
-pub enum Origin {
-    /// [`BASE`] から作業ツリーまでの変更。
-    Tree,
-    /// 追跡していない新しいファイル。差分は無いので、ファイルを読む。
-    NewFile,
-    /// 片方だけを変えた commit。中身は docs-langs-check のエラーの文。
-    Commit(String),
-}
-
-/// 片方だけを変えた文書と、もう片方の文書に写す差分。
-#[derive(Debug, PartialEq)]
-pub struct Pair {
-    pub changed: String,
-    pub other: String,
-    pub origin: Origin,
-    /// changed の差分。[`Origin::NewFile`] では空。
-    pub diff: String,
-}
-
-/// 追跡していないファイル。[`guard`] のあとに呼ぶ。
-fn untracked(root: &Path) -> Result<Vec<String>, String> {
-    git(root, &["ls-files", "--others", "--exclude-standard"])
-        .map(|out| out.lines().map(str::to_string).collect())
-}
-
-/// `git diff` に付ける、リポジトリの config のコマンドを動かさないための引数 ([`git`])。
-const SAFE_DIFF: [&str; 3] = ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all"];
-
-/// 片方だけを変えた文書。作業ツリーの [`Notice::OneSided`] と、[`BASE`] から足した commit のうち
-/// docs-langs-check がエラーにするものを合わせる。
-pub fn langs_diff(root: &Path) -> Result<Vec<Pair>, String> {
-    let tree = tree(root)?;
-    let base = base(root);
-    let new = untracked(root)?;
-    let from_tree = notices(&tree)
-        .into_iter()
-        .filter_map(|n| match n {
-            Notice::OneSided { changed, other } => Some((changed, other)),
-            _ => None,
-        })
-        .map(|(changed, other)| match new.contains(&changed) {
-            true => Ok(Pair {
-                changed,
-                other,
-                origin: Origin::NewFile,
-                diff: String::new(),
-            }),
-            false => {
-                let args: Vec<&str> = std::iter::once("diff")
-                    .chain(SAFE_DIFF)
-                    .chain([base.as_str(), "--", changed.as_str()])
-                    .collect();
-                git(root, &args).map(|diff| Pair {
-                    changed,
-                    other,
-                    origin: Origin::Tree,
-                    diff,
-                })
-            }
-        });
-    let range = format!("{BASE}..HEAD");
-    let from_commits = docs_langs_check::sided_commits(root, &[&range])?
-        .into_iter()
-        .map(|s| {
-            let args: Vec<&str> = ["show", "--format="]
-                .into_iter()
-                .chain(SAFE_DIFF)
-                .chain([s.id.as_str(), "--", s.changed.as_str()])
-                .collect();
-            git(root, &args).map(|diff| Pair {
-                changed: s.changed,
-                other: s.other,
-                origin: Origin::Commit(s.complaint),
-                diff,
-            })
-        });
-    from_tree.chain(from_commits).collect()
-}
-
-/// 訳した文書の glossary の語のずれ。ja と en は文書の名前、term は glossary の日本語の語。
-#[derive(Debug, PartialEq)]
-pub enum Gap {
-    /// 英語の文書のどこにも、語の英語が無い。
-    Missing {
-        ja: String,
-        en: String,
-        term: String,
-    },
-    /// 英語の文書にはあるが、英語の差分に無い。語だけを直した場合や、代名詞にした場合があるので、
-    /// AI が判断する。
-    Candidate {
-        ja: String,
-        en: String,
-        term: String,
-    },
-}
-
-/// `git diff` の出力のうち、足した行。
-pub fn added_lines(diff: &str) -> String {
-    diff.lines()
-        .filter(|line| !line.starts_with("+++"))
-        .filter_map(|line| line.strip_prefix('+'))
-        .map(|line| format!("{line}\n"))
-        .collect()
-}
-
-/// 日本語の文書に足した行 (ja_added) にある glossary の語ごとに、英語の文書の全体 (en_text) と
-/// 足した行 (en_added) で英語の語を探す。
-pub fn term_gaps(
-    glossary: &spec::Glossary,
-    (ja, en): (&str, &str),
-    ja_added: &str,
-    en_text: &str,
-    en_added: &str,
-) -> Vec<Gap> {
-    glossary
-        .term
-        .iter()
-        .filter(|t| t.used_in(ja_added))
-        .filter_map(|t| {
-            let (ja, en, term) = (ja.to_string(), en.to_string(), t.ja.clone());
-            match (t.kept_in(en_text), t.kept_in(en_added)) {
-                (false, _) => Some(Gap::Missing { ja, en, term }),
-                (true, false) => Some(Gap::Candidate { ja, en, term }),
-                (true, true) => None,
-            }
-        })
-        .collect()
-}
-
-/// [`BASE`] から作業ツリーまでに変えた日本語の文書ごとに、[`term_gaps`] を調べる。
-/// 追跡していない文書は、全体を足した行として扱う。空白だけを変えた行は、足した行に数えない。
-pub fn check_glossary(root: &Path) -> Result<Vec<Gap>, String> {
-    let tree = tree(root)?;
-    let base = base(root);
-    let new = untracked(root)?;
-    let glossary = spec::glossary(root)?;
-    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap_or_default();
-    let added = |path: &str| -> Result<String, String> {
-        match new.iter().any(|n| n == path) {
-            true => Ok(read(path)),
-            false => {
-                let args: Vec<&str> = std::iter::once("diff")
-                    .chain(SAFE_DIFF)
-                    // 表の整形のような、空白だけの変更は数えない。
-                    .chain(["-U0", "-w", base.as_str(), "--", path])
-                    .collect();
-                git(root, &args).map(|diff| added_lines(&diff))
-            }
-        }
-    };
-    tree.changed
-        .iter()
-        .filter(|path| path.ends_with(".ja.md") && counts(path) && !docs_langs_check::exempt(path))
-        .filter_map(|ja| docs_langs_check::partner(ja).map(|en| (ja, en)))
-        .map(|(ja, en)| {
-            Ok(term_gaps(
-                &glossary,
-                (ja, &en),
-                &added(ja)?,
-                &read(&en),
-                &added(&en)?,
-            ))
-        })
-        .collect::<Result<Vec<_>, String>>()
-        .map(|gaps| gaps.into_iter().flatten().collect())
 }
 
 /// [`test_texts`] の 1 行 (`ファイル:行: 文`) を、場所と文に分ける。

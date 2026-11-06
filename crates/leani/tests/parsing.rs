@@ -19,6 +19,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::mpsc;
 use std::thread;
@@ -1030,6 +1031,41 @@ fn tools_path(dir: &Path, names: &[&str]) -> String {
 
 fn tmp() -> tempfile::TempDir {
     tempfile::tempdir().expect("tempdir")
+}
+
+/// テストの一時的なリポジトリで git を動かす。commit に署名せず、hook を動かさない。
+fn git(dir: &Path, args: &[&str]) {
+    let ok = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args([
+            "-c",
+            "user.name=leani",
+            "-c",
+            "user.email=leani@example.com",
+        ])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(args)
+        .status()
+        .expect("git")
+        .success();
+    assert!(ok, "git {args:?}");
+}
+
+/// files を書いて、message で commit する。
+fn commit(dir: &Path, files: &[(&str, &str)], message: &str) {
+    files.iter().for_each(|(name, text)| {
+        let path = dir.join(name);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(path, text).expect("write");
+    });
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", message]);
 }
 
 /// ファイルの更新時刻を、1970 年から secs 秒の時刻にする。
@@ -3080,169 +3116,6 @@ mod property_list {
     }
 }
 
-mod checking_documents_in_two_languages {
-    //! ja: 2 つの言語の文書の確認
-    //! en: Checking documents in two languages
-    //!
-    //! 英語の X.md と日本語の X.ja.md は、どちらも原本で、同じ commit で両方を変える
-    //! (crates/docs-langs-check)。テストごとに一時的な git のリポジトリを作る。
-    use super::*;
-    use std::process::Command;
-
-    pub(super) fn git(dir: &Path, args: &[&str]) {
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args([
-                "-c",
-                "user.name=leani",
-                "-c",
-                "user.email=leani@example.com",
-            ])
-            .args([
-                "-c",
-                "commit.gpgsign=false",
-                "-c",
-                "core.hooksPath=/dev/null",
-            ])
-            .args(args)
-            .status()
-            .expect("git")
-            .success();
-        assert!(ok, "git {args:?}");
-    }
-
-    /// files を書いて、message で commit する。
-    pub(super) fn commit(dir: &Path, files: &[(&str, &str)], message: &str) {
-        files.iter().for_each(|(name, text)| {
-            let path = dir.join(name);
-            fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
-            fs::write(path, text).expect("write");
-        });
-        git(dir, &["add", "-A"]);
-        git(dir, &["commit", "-q", "-m", message]);
-    }
-
-    /// README.md と README.ja.md を commit したリポジトリ。
-    fn repo() -> tempfile::TempDir {
-        let dir = tmp();
-        git(dir.path(), &["init", "-q"]);
-        commit(
-            dir.path(),
-            &[("README.md", "leani\n"), ("README.ja.md", "leani\n")],
-            "docs: README",
-        );
-        dir
-    }
-
-    /// ja: 対の文書の片方だけを変えた commit があると、変えなかった文書の名前を含むエラーを返す
-    /// en: Returns an error naming the unchanged document when a commit changes only one document of a pair
-    #[story("X3")]
-    #[test]
-    fn returns_an_error_naming_the_unchanged_document_when_a_commit_changes_only_one_document_of_a_pair()
-     {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[("README.ja.md", "leani です\n")],
-            "docs: 日本語だけ",
-        );
-        let err = docs_langs_check::check(dir.path()).expect_err("片方だけ");
-        assert!(err.contains("README.md"), "{err}");
-    }
-
-    /// ja: 対の文書の両方を同じ commit で変えると Ok を返す
-    /// en: Returns Ok when a commit changes both documents of a pair
-    #[story("X3")]
-    #[test]
-    fn returns_ok_when_a_commit_changes_both_documents_of_a_pair() {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[
-                ("README.md", "leani is\n"),
-                ("README.ja.md", "leani です\n"),
-            ],
-            "docs: 両方",
-        );
-        assert_eq!(docs_langs_check::check(dir.path()), Ok(()));
-    }
-
-    /// ja: commit メッセージに Docs-Langs-Skip: で始まる行があると、対の片方だけを変えた commit でも Ok を返す
-    /// en: Returns Ok when a commit whose message has a line starting with Docs-Langs-Skip: changes only one document of a pair
-    #[story("X3")]
-    #[test]
-    fn returns_ok_when_a_commit_whose_message_has_a_line_starting_with_docs_langs_skip_changes_only_one_document_of_a_pair()
-     {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[("README.ja.md", "leani です\n")],
-            "docs: 誤字を直す\n\nDocs-Langs-Skip: 英語の文書には同じ誤字が無い",
-        );
-        assert_eq!(docs_langs_check::check(dir.path()), Ok(()));
-    }
-
-    /// ja: もう片方の言語の文書が無い文書があると、その文書の名前を含むエラーを返す
-    /// en: Returns an error naming the document when it has no counterpart in the other language
-    #[story("X3")]
-    #[test]
-    fn returns_an_error_naming_the_document_when_it_has_no_counterpart_in_the_other_language() {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[
-                ("guide/proof.md", "proof\n"),
-                ("guide/proof.ja.md", "証明\n"),
-            ],
-            "docs: proof",
-        );
-        git(dir.path(), &["rm", "-q", "guide/proof.ja.md"]);
-        git(
-            dir.path(),
-            &[
-                "commit",
-                "-q",
-                "-m",
-                "docs: 日本語を消す\n\nDocs-Langs-Skip: 確かめる",
-            ],
-        );
-        let err = docs_langs_check::check(dir.path()).expect_err("対が無い");
-        assert!(err.contains("guide/proof.md"), "{err}");
-    }
-
-    /// ja: 英語の文書しか無かった文書に、日本語の文書を足す commit では Ok を返す
-    /// en: Returns Ok when a commit adds the Japanese document for a document that only had the English one
-    #[story("X3")]
-    #[test]
-    fn returns_ok_when_a_commit_adds_the_japanese_document_for_a_document_that_only_had_the_english_one()
-     {
-        let dir = repo();
-        commit(dir.path(), &[("guide/proof.md", "proof\n")], "docs: proof");
-        commit(dir.path(), &[("guide/proof.ja.md", "証明\n")], "docs: 証明");
-        assert_eq!(docs_langs_check::check(dir.path()), Ok(()));
-    }
-
-    /// ja: もう片方の言語の文書が無い文書が CLAUDE.md と SPEC.ja.md と SPEC.en.md だけなら Ok を返す
-    /// en: Returns Ok when only CLAUDE.md, SPEC.ja.md and SPEC.en.md have no counterpart in the other language
-    #[story("X3")]
-    #[test]
-    fn returns_ok_when_only_claude_md_spec_ja_md_and_spec_en_md_have_no_counterpart_in_the_other_language()
-     {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[
-                ("CLAUDE.md", "c\n"),
-                ("SPEC.ja.md", "s\n"),
-                ("SPEC.en.md", "s\n"),
-            ],
-            "docs: 対の無い文書",
-        );
-        assert_eq!(docs_langs_check::check(dir.path()), Ok(()));
-    }
-}
-
 mod notices_made_from_the_working_tree {
     //! ja: 作業ツリーから作る知らせ
     //! en: Notices made from the working tree
@@ -3299,23 +3172,6 @@ mod notices_made_from_the_working_tree {
         assert_eq!(found, vec![]);
     }
 
-    /// ja: 枝で対の文書の片方だけを変えた作業ツリーには、もう片方の文書の名前を含む知らせを返す
-    /// en: Returns a notice naming the other document for a working tree on a branch with a change to only one document of a pair
-    #[story("X4")]
-    #[test]
-    fn returns_a_notice_naming_the_other_document_for_a_working_tree_on_a_branch_with_a_change_to_only_one_document_of_a_pair()
-     {
-        let found = notices(&tree("hooks", &["guide/proof.ja.md", "CLAUDE.md"]));
-        assert_eq!(
-            found,
-            vec![Notice::OneSided {
-                changed: "guide/proof.ja.md".to_string(),
-                other: "guide/proof.md".to_string(),
-            }]
-        );
-        assert!(found[0].text().contains("guide/proof.md"), "{found:?}");
-    }
-
     /// ja: main-rs で . で始まるファイルだけを変えた作業ツリーには、空の一覧を返す
     /// en: Returns an empty list for a working tree on main-rs with changes only to files whose names start with a dot
     #[story("X4")]
@@ -3338,9 +3194,8 @@ mod replies_to_hooks {
     fn notices() -> Vec<Notice> {
         vec![
             Notice::CodeWithoutTest,
-            Notice::OneSided {
-                changed: "README.ja.md".to_string(),
-                other: "README.md".to_string(),
+            Notice::OnBase {
+                branch: "main-rs".to_string(),
             },
         ]
     }
@@ -3360,7 +3215,7 @@ mod replies_to_hooks {
             "session_id": "s",
             "hook_event_name": "PostToolUse",
             "tool_name": "Edit",
-            "tool_input": {"file_path": "/repo/README.ja.md"},
+            "tool_input": {"file_path": "/repo/README.md"},
         })
         .to_string();
         let given = input(&raw, Path::new("/repo")).expect("input");
@@ -3369,7 +3224,7 @@ mod replies_to_hooks {
         let context = out["hookSpecificOutput"]["additionalContext"]
             .as_str()
             .expect("additionalContext");
-        assert!(context.contains("README.md"), "{context}");
+        assert!(context.contains("main-rs"), "{context}");
         assert!(
             !context.contains(&Notice::CodeWithoutTest.text()),
             "{context}"
@@ -3387,7 +3242,7 @@ mod replies_to_hooks {
         assert_eq!(out["decision"], "block");
         let reason = out["reason"].as_str().expect("reason");
         assert!(reason.contains(&Notice::CodeWithoutTest.text()), "{reason}");
-        assert!(reason.contains("README.md"), "{reason}");
+        assert!(reason.contains("main-rs"), "{reason}");
     }
 
     /// ja: stop_hook_active が true の Stop の入力には、知らせがあっても None を返す
@@ -3454,7 +3309,6 @@ mod test_sentences_added_from_main_rs {
     //! en: Test sentences added from main-rs
     //!
     //! `just test-texts` が、main-rs からの差分と、追跡していないテストのファイルから集める。
-    use super::checking_documents_in_two_languages::{commit, git};
     use super::*;
     use dev_checks::test_texts;
 
@@ -3754,16 +3608,15 @@ mod guidance_after_a_merge {
     use super::*;
     use dev_checks::reinstall;
 
-    /// ja: crates/dev-checks、crates/spec、crates/docs-langs-check の下のファイルか、Cargo.toml か、Cargo.lock を変えたときは、cargo install --path crates/dev-checks を頼む文を返す
-    /// en: Returns a request to run cargo install --path crates/dev-checks if a file under crates/dev-checks, crates/spec or crates/docs-langs-check, Cargo.toml or Cargo.lock changed
+    /// ja: crates/dev-checks か crates/spec の下のファイルか、Cargo.toml か、Cargo.lock を変えたときは、cargo install --path crates/dev-checks を頼む文を返す
+    /// en: Returns a request to run cargo install --path crates/dev-checks if a file under crates/dev-checks or crates/spec, Cargo.toml or Cargo.lock changed
     #[story("X5")]
     #[test]
-    fn returns_a_request_to_run_cargo_install_path_crates_dev_checks_if_a_file_under_crates_dev_checks_crates_spec_or_crates_docs_langs_check_cargo_toml_or_cargo_lock_changed()
+    fn returns_a_request_to_run_cargo_install_path_crates_dev_checks_if_a_file_under_crates_dev_checks_or_crates_spec_cargo_toml_or_cargo_lock_changed()
      {
         [
             "crates/dev-checks/src/lib.rs",
             "crates/spec/src/lib.rs",
-            "crates/docs-langs-check/src/main.rs",
             "Cargo.toml",
             "Cargo.lock",
         ]
@@ -3787,168 +3640,6 @@ mod guidance_after_a_merge {
             "crates/spec-x/Cargo.toml".to_string(),
         ];
         assert_eq!(reinstall(&changed), None);
-    }
-}
-
-mod documents_changed_on_one_side {
-    //! ja: 片方だけを変えた文書
-    //! en: Documents changed on one side
-    //!
-    //! スキル leani-docs-sync が、もう片方の言語に写す変更を集めるために使う (`just langs-diff`)。
-    //! main-rs から作業ツリーまでの変更と、main-rs から足した commit を見る。
-    use super::checking_documents_in_two_languages::{commit, git};
-    use super::*;
-    use dev_checks::{Origin, langs_diff};
-
-    /// main-rs に README の対を commit し、枝 topic に移ったリポジトリ。
-    pub(super) fn repo() -> tempfile::TempDir {
-        let dir = tmp();
-        git(dir.path(), &["init", "-q", "-b", "main-rs"]);
-        commit(
-            dir.path(),
-            &[
-                ("README.md", "proof\n"),
-                ("README.ja.md", "証明\n"),
-                (
-                    "glossary.toml",
-                    "[[term]]\nja = \"証明\"\nen = [\"proof\"]\n",
-                ),
-            ],
-            "docs: README",
-        );
-        git(dir.path(), &["switch", "-q", "-c", "topic"]);
-        dir
-    }
-
-    /// ja: 日本語の文書だけを変えた作業ツリーには、その文書ともう片方の文書と、足した行を含む差分を返す
-    /// en: Returns the document, the other document and a diff with the added line for a working tree with a change to only the Japanese document
-    #[story("X3", "X5")]
-    #[test]
-    fn returns_the_document_the_other_document_and_a_diff_with_the_added_line_for_a_working_tree_with_a_change_to_only_the_japanese_document()
-     {
-        let dir = repo();
-        fs::write(dir.path().join("README.ja.md"), "証明\n定理\n").expect("write");
-        let found = langs_diff(dir.path()).expect("langs_diff");
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].changed, "README.ja.md");
-        assert_eq!(found[0].other, "README.md");
-        assert_eq!(found[0].origin, Origin::Tree);
-        assert!(found[0].diff.contains("+定理"), "{found:?}");
-    }
-
-    /// ja: 日本語の文書だけを変えた commit には、もう片方の文書の名前を含む commit の文を付けて返す
-    /// en: Returns the document with a text about the commit naming the other document for a commit that changes only the Japanese document
-    #[story("X3", "X5")]
-    #[test]
-    fn returns_the_document_with_a_text_about_the_commit_naming_the_other_document_for_a_commit_that_changes_only_the_japanese_document()
-     {
-        let dir = repo();
-        commit(
-            dir.path(),
-            &[("README.ja.md", "証明\n定理\n")],
-            "docs: 日本語だけ",
-        );
-        let found = langs_diff(dir.path()).expect("langs_diff");
-        assert!(
-            found
-                .iter()
-                .any(|p| matches!(&p.origin, Origin::Commit(text) if text.contains("README.md"))),
-            "{found:?}"
-        );
-    }
-
-    /// ja: 新しい文書を英語、日本語の順に別の commit で足した枝には、空の一覧を返す
-    /// en: Returns an empty list for a branch that adds a new document in English and then in Japanese in separate commits
-    #[story("X3", "X5")]
-    #[test]
-    fn returns_an_empty_list_for_a_branch_that_adds_a_new_document_in_english_and_then_in_japanese_in_separate_commits()
-     {
-        let dir = repo();
-        commit(dir.path(), &[("guide/x.md", "x\n")], "docs: x");
-        commit(dir.path(), &[("guide/x.ja.md", "x\n")], "docs: x の日本語");
-        assert_eq!(langs_diff(dir.path()).expect("langs_diff"), vec![]);
-    }
-
-    /// ja: 既にある文書を英語、日本語の順に別の commit で変えた枝には、2 つの commit を返す
-    /// en: Returns the two commits for a branch that changes an existing document in English and then in Japanese in separate commits
-    #[story("X3", "X5")]
-    #[test]
-    fn returns_the_two_commits_for_a_branch_that_changes_an_existing_document_in_english_and_then_in_japanese_in_separate_commits()
-     {
-        let dir = repo();
-        commit(dir.path(), &[("README.md", "proof!\n")], "docs: 英語");
-        commit(dir.path(), &[("README.ja.md", "証明!\n")], "docs: 日本語");
-        let found = langs_diff(dir.path()).expect("langs_diff");
-        let commits = found
-            .iter()
-            .filter(|p| matches!(p.origin, Origin::Commit(_)))
-            .count();
-        assert_eq!(commits, 2, "{found:?}");
-    }
-}
-
-mod glossary_terms_in_translated_documents {
-    //! ja: 訳した文書の glossary の語
-    //! en: Glossary terms in translated documents
-    //!
-    //! `just glossary-check` が、main-rs から変えた日本語の文書の足した行にある glossary.toml の語ごとに、
-    //! 英語の語を英語の文書で探す。消した行の語は調べない。
-    use super::documents_changed_on_one_side::repo;
-    use super::*;
-    use dev_checks::{Gap, check_glossary};
-
-    fn write(dir: &Path, name: &str, text: &str) {
-        fs::write(dir.join(name), text).expect("write");
-    }
-
-    /// ja: 日本語の文書に足した語の英語が英語の文書に無いときは、その語を誤りとして返す
-    /// en: Returns the term as missing if the English document lacks the English of a term added to the Japanese document
-    #[story("X5")]
-    #[test]
-    fn returns_the_term_as_missing_if_the_english_document_lacks_the_english_of_a_term_added_to_the_japanese_document()
-     {
-        let dir = repo();
-        write(dir.path(), "README.ja.md", "証明\n定理の証明\n");
-        write(dir.path(), "README.md", "theorem\n");
-        assert_eq!(
-            check_glossary(dir.path()).expect("verify"),
-            vec![Gap::Missing {
-                ja: "README.ja.md".to_string(),
-                en: "README.md".to_string(),
-                term: "証明".to_string(),
-            }]
-        );
-    }
-
-    /// ja: 日本語の文書に足した語の英語が、英語の文書にあり英語の差分に無いときは、その語を候補として返す
-    /// en: Returns the term as a candidate if the English of a term added to the Japanese document is in the English document but not in the English diff
-    #[story("X5")]
-    #[test]
-    fn returns_the_term_as_a_candidate_if_the_english_of_a_term_added_to_the_japanese_document_is_in_the_english_document_but_not_in_the_english_diff()
-     {
-        let dir = repo();
-        write(dir.path(), "README.ja.md", "証明\n証明を書く\n");
-        write(dir.path(), "README.md", "proof\nwrite it\n");
-        assert_eq!(
-            check_glossary(dir.path()).expect("verify"),
-            vec![Gap::Candidate {
-                ja: "README.ja.md".to_string(),
-                en: "README.md".to_string(),
-                term: "証明".to_string(),
-            }]
-        );
-    }
-
-    /// ja: 日本語と英語の両方の文書から語を消したときは、空の一覧を返す
-    /// en: Returns an empty list if a term is removed from both the Japanese and the English documents
-    #[story("X5")]
-    #[test]
-    fn returns_an_empty_list_if_a_term_is_removed_from_both_the_japanese_and_the_english_documents()
-    {
-        let dir = repo();
-        write(dir.path(), "README.ja.md", "");
-        write(dir.path(), "README.md", "");
-        assert_eq!(check_glossary(dir.path()).expect("verify"), vec![]);
     }
 }
 

@@ -413,7 +413,6 @@ const CRATES: &[&str] = &[
     "dev_checks",
     "core",
     "crossterm",
-    "docs_langs_check",
     "leani",
     "leani_core",
     "leani_read",

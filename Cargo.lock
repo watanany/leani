@@ -276,14 +276,9 @@ dependencies = [
 name = "dev-checks"
 version = "0.1.0"
 dependencies = [
- "docs-langs-check",
  "serde_json",
  "spec",
 ]
-
-[[package]]
-name = "docs-langs-check"
-version = "0.1.0"
 
 [[package]]
 name = "document-features"
@@ -506,7 +501,6 @@ dependencies = [
  "chrono",
  "crossterm",
  "dev-checks",
- "docs-langs-check",
  "leani",
  "leani-core",
  "leani-read",
