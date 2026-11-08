@@ -169,10 +169,10 @@ mod shell_コマンドの_tab_補完 {
         assert_eq!(completions(":! cat bin/leanf"), ["oo"]);
     }
 
-    /// ja: slash を含む 1 語目には、ファイルのパスを候補に返す
+    /// ja: slash を含む最初の語には、ファイルのパスを候補に返す
     #[story("B5")]
     #[test]
-    fn slash_を含む_1_語目には_ファイルのパスを候補に返す() {
+    fn slash_を含む最初の語には_ファイルのパスを候補に返す() {
         assert_eq!(completions(":! ./notes.l"), ["ean"]);
     }
 
@@ -373,10 +373,10 @@ mod 候補 {
         assert_eq!(repl.repl.complete_names("myOwnH"), ["myOwnHelper"]);
     }
 
-    /// ja: 名前を 1 文字だけ入力して補完すると、エンジンに問い合わせずに空の一覧を返す
+    /// ja: 名前が 1 文字のときに補完すると、エンジンに問い合わせずに空の一覧を返す
     #[story("D1")]
     #[test]
-    fn 名前を_1_文字だけ入力して補完すると_エンジンに問い合わせずに空の一覧を返す() {
+    fn 名前が_1_文字のときに補完すると_エンジンに問い合わせずに空の一覧を返す() {
         // Mathlib だと `C` だけで 7.5 万件になる。leani は問い合わせもしない。
         let mut repl = Driver::new();
         let asked = Arc::new(AtomicUsize::new(0));

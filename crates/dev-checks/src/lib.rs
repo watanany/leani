@@ -202,7 +202,7 @@ pub fn can_finish(given: &Finish) -> Result<(), String> {
     }
 }
 
-/// commit の件名に使う Conventional Commits の型 (CLAUDE.md の「Git運用」)。
+/// commit の件名に使う Conventional Commits の型 (docs/development.md の「作業の流れ」)。
 const TYPES: &[&str] = &["feat", "fix", "docs", "chore", "refactor", "test"];
 
 /// `git log --format=%s` の出力から、型と `: ` で始まらない件名と、日本語の文字を含まない件名を返す。

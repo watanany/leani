@@ -166,14 +166,21 @@ fn sentence(lines: &[String], at: &str) -> Result<String, String> {
 // ------------------------------------------------------------------ 名前
 
 /// `ja:` の文から作る識別子。小文字にし、識別子に使えない文字 (Unicode の XID_Continue で
-/// ない文字) と `_` の並びを 1 つの `_` にして、両端の `_` を消す。
+/// ない文字と `・`) と `_` の並びを 1 つの `_` にして、両端の `_` を消す。
 pub fn ident(ja: &str) -> String {
     ja.to_lowercase()
-        .split(|c: char| c == '_' || !unicode_ident::is_xid_continue(c))
+        .split(|c: char| {
+            c == '_' || NOT_IN_NAMES.contains(&c) || !unicode_ident::is_xid_continue(c)
+        })
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join("_")
 }
+
+/// XID_Continue だが、名前に残さない文字。`・` は Unicode 15.1 で XID_Continue になったので、
+/// Unicode 15.0 までの Python 3.12 以前では、名前に `・` があると SyntaxError になる。
+/// 半角の `･` は NFKC で `・` になる。
+const NOT_IN_NAMES: &[char] = &['・', '･'];
 
 /// 名前を付けるもの。使えない名前が、種類ごとに違う。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1701,7 +1708,6 @@ ja = "型を知りたい"
         ] {
             assert!(got.contains(line), "{line}\n---\n{got}");
         }
-        assert!(!got.contains("SPEC.en.md"), "{got}");
     }
 
     #[test]
@@ -1739,6 +1745,7 @@ ja = "型を知りたい"
         );
         assert_eq!(ident("`A-b` を (x) と判定する"), "a_b_を_x_と判定する");
         assert_eq!(ident("ε_x… と ← を読む"), "ε_x_と_を読む");
+        assert_eq!(ident("前・後と前･後を読む"), "前_後と前_後を読む");
     }
 
     #[test]

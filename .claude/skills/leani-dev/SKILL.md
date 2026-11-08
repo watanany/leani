@@ -1,6 +1,6 @@
 ---
 name: leani-dev
-description: leani に機能を足す、動作を変える、不具合を直すときの手順。ストーリー、テスト、実装、SPEC、文書、just check、merge の順に進める。leani のコード、テスト、文書を変える作業を始めるときに使う。
+description: leani に機能を足す、動作を変える、不具合を直すときの手順。ストーリー、テスト、実装、SPEC、just check、merge の順に進める。leani のコード、テスト、文書を変える作業を始めるときに使う。
 ---
 
 # leani の開発の手順

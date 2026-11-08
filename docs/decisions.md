@@ -275,7 +275,7 @@ Rust では `#[test]` と `#[proptest]` が、Python 版では describe の中�
 pytest-describe は describe の中の `_` で始まらない関数をすべてテストとして集めるので、Python 版でも接頭辞は要らない。
 describe の側の `describe_` は、pytest-describe が describe を見つけるために必要なので付ける。
 
-### 不採用: テストの文を日本語の関数名に書く
+### 不採用: テストの関数名から仕様の文を作る
 
 テストの関数名を日本語の文にし、`crates/spec` が関数名を文に戻して仕様の文にする方法もある。
 以前はこの形だった。

@@ -94,7 +94,7 @@ test-texts-check:
 test-texts-lint:
     cargo run -q -p dev-checks -- test-texts-lint
 
-# 日本語の文書を yomiyasu の lint にかけ、DEVELOPMENT の決まりと食い違う指摘を外して出す
+# 日本語の文書を yomiyasu の lint にかけ、docs/development.md の決まりと食い違う指摘を外して出す
 [positional-arguments]
 lint-ja +files:
     cargo run -q -p dev-checks -- lint-ja "$@"
