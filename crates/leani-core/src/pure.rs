@@ -521,6 +521,39 @@ fn code_of(line: &str) -> Option<String> {
     }
 }
 
+/// 入力が、コメントと空行だけでできているか。
+///
+/// コメントだけの入力を Lean に送ると `unexpected end of input` になるので、送らずに
+/// 捨てるために使う。doc コメント (`/--` と `/-!`) は宣言の一部か command なので、
+/// コメントとして扱わない。閉じないブロックコメントは、続きを待つ入力なので false。
+pub fn only_comments(src: &str) -> bool {
+    let mut depth = 0;
+    for line in src.lines() {
+        let one = line.trim();
+        match (depth, code_of(one).as_deref()) {
+            (1.., _) => {
+                depth = comment_depth(line, depth);
+                if depth == 0 && !after_close_is_empty(one) {
+                    return false;
+                }
+            }
+            (0, _) if one.starts_with("/--") || one.starts_with("/-!") => return false,
+            (0, None) if one.starts_with("/-") => depth = comment_depth(line, 0),
+            (0, Some("")) => {}
+            (0, _) => return false,
+        }
+    }
+    depth == 0
+}
+
+/// ブロックコメントを閉じた行で、`-/` の後ろにコードが無いか。
+fn after_close_is_empty(one: &str) -> bool {
+    match one.rsplit_once("-/") {
+        Some((_, rest)) => code_of(rest.trim()).is_some_and(|code| code.is_empty()),
+        None => true,
+    }
+}
+
 /// 環境を変えないコマンド。実行しても宣言は増えない。
 const QUERIES: &[&str] = &[
     "#eval",

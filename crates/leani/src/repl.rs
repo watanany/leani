@@ -25,9 +25,9 @@ use leani_core::pure::{
     Style, abspath, balanced, block_continues, cache_usable, classify, classify_tac, complete_hits,
     continues, errors, expand_home, full_names, grouped_tactic, has_error, head_line, indent,
     indent_code, int, last_json, lean_str, lean_strs, list, loogle_text, messages, meta_names,
-    name_chunk, nested_action, not_evaluable_reason, only_queries, own_names, save_body, scope_of,
-    sorries, splice_sorry, strip_imports, tactic_parse_error, tactic_step, tactic_undo, text,
-    try_this,
+    name_chunk, nested_action, not_evaluable_reason, only_comments, only_queries, own_names,
+    save_body, scope_of, sorries, splice_sorry, strip_imports, tactic_parse_error, tactic_step,
+    tactic_undo, text, try_this,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
@@ -1138,6 +1138,12 @@ impl Repl {
         // 送れるかを確認する前に履歴に追加する。エンジンが異常終了しているときこそ、
         // ユーザーが入力を呼び出せる必要がある。
         self.remember(src);
+
+        if only_comments(src) {
+            // コメントだけの入力を送ると、Lean は unexpected end of input を返す。
+            // ファイルに書いたコメントと同じく、何もしない。
+            return;
+        }
 
         if self.eng.env().is_none() {
             // boot に失敗したエンジン。送れば send_cmd のチェックで止まるが、

@@ -330,6 +330,44 @@ mod 環境を変えないコマンドだけの入力 {
     }
 }
 
+mod コメントだけの入力 {
+    //! ja: コメントだけの入力
+    //!
+    //! コメントだけの入力を Lean に送ると unexpected end of input になるので、送らずに捨てる。
+    use super::*;
+
+    /// ja: 行コメントとブロックコメントと空行だけの入力には true を返す
+    #[story("C9")]
+    #[test]
+    fn 行コメントとブロックコメントと空行だけの入力には_true_を返す() {
+        let cases = [
+            "-- メモ",
+            "  -- メモ\n\n-- 2 行目",
+            "/- メモ\n  続き -/",
+            "/- a -/ -- b",
+        ];
+        for src in cases {
+            assert!(pure::only_comments(src), "true にならない: {src:?}");
+        }
+    }
+
+    /// ja: コードか doc コメントか閉じないブロックコメントを含む入力には false を返す
+    #[story("C9")]
+    #[test]
+    fn コードか_doc_コメントか閉じないブロックコメントを含む入力には_false_を返す() {
+        let cases = [
+            "-- メモ\ndef x := 1",
+            "/-- doc -/\ndef x := 1",
+            "/-! モジュールの doc -/",
+            "/- メモ\n-/ def x := 1",
+            "/- 閉じない",
+        ];
+        for src in cases {
+            assert!(!pure::only_comments(src), "false にならない: {src:?}");
+        }
+    }
+}
+
 mod 補完する名前の切り出し {
     //! ja: 補完する名前の切り出し
     use super::*;

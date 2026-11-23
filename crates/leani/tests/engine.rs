@@ -285,6 +285,35 @@ mod 複数行の宣言 {
         );
     }
 
+    /// ja: コメントだけの行と空行を入力すると、何も表示せず、宣言を環境に加えない
+    #[story("C9")]
+    #[test]
+    fn コメントだけの行と空行を入力すると_何も表示せず_宣言を環境に加えない() {
+        let mut repl = Driver::new();
+        let out = repl.feed(&["-- メモ", ""]);
+        assert_eq!(out.trim(), "", "何か表示した: {out:?}");
+        assert!(repl.declarations().is_empty());
+    }
+
+    /// ja: 複数行のブロックコメントだけを入力すると、何も表示せず、宣言を環境に加えない
+    #[story("C9")]
+    #[test]
+    fn 複数行のブロックコメントだけを入力すると_何も表示せず_宣言を環境に加えない() {
+        let mut repl = Driver::new();
+        let out = repl.feed(&["/- メモ", "  続き -/", ""]);
+        assert_eq!(out.trim(), "", "何か表示した: {out:?}");
+        assert!(repl.declarations().is_empty());
+    }
+
+    /// ja: コメントだけの行のあとに宣言を入力すると、その宣言を環境に加える
+    #[story("C9")]
+    #[test]
+    fn コメントだけの行のあとに宣言を入力すると_その宣言を環境に加える() {
+        let mut repl = Driver::new();
+        repl.feed(&["-- メモ", "def memo := 5"]);
+        assert!(repl.feed(&["memo"]).contains('5'));
+    }
+
     /// ja: エラーになる宣言を入力すると、その宣言を環境に加えない
     #[story("C1")]
     #[test]
