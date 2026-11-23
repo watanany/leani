@@ -33,7 +33,8 @@ prompt = "λ∀> "
 `project` と `engine` に相対パスを書くと、leani は設定ファイルのあるディレクトリから解決する。
 
 エンジンを自分で指定すると、`env.<名前>.engine`、`engine`、環境変数 `LEANI_ENGINE` の順に優先される。
-指定しなければ、leani が自動でビルドする。
+指定しなければ、leani が起動するときに自動でビルドする。
+`leani --setup` を実行すると、leani はエンジンが無ければビルドして、REPL を起動せずに終了する。
 
 ## 起動する環境の決まり方
 
@@ -41,13 +42,22 @@ prompt = "λ∀> "
 `-e` を付けずに `-p` や `-i` を付けると、設定の環境を使わずに、指定したプロジェクトと import で起動する。
 `-p` と `project` には、lakefile のあるディレクトリを指定する。lakefile が無ければ、leani は起動しない。
 `-p ""` を付けると、Lake プロジェクトを使わずに起動する。
-何も付けなければ `default` の環境で起動し、`default` が無ければ、カレントディレクトリを含む Lake プロジェクトで起動する。
+何も付けなければ `default` の環境で起動する。
+`default` が無ければ、leani はカレントディレクトリを含む Lake プロジェクトで起動し、lakefile の `lean_lib` を import する。
+Lake プロジェクトの外では、Lean 本体だけで起動する。
 REPL の中では `:env <名前>` で環境を切り替えられる。
 
 ## init ファイル
 
 `~/.config/leani/init.lean` に書いた宣言は、起動のたびに実行される。
-`:reset` や `:l` のあとも残る。
+leani は、`:reset` と `:l` のあとにも init の宣言を実行し直す。
+実行し直して失敗したら、そのセッションでは init を使わない。
+
+## module のファイル
+
+`module` で始まるファイルも `:l` で読み込める。
+その中の宣言は private が既定なので、leani は `public` を付けていない名前を Tab の候補に出さない。
+名前を入力すれば評価はできる。
 
 ## 環境変数
 
@@ -77,4 +87,4 @@ REPL の中では `:env <名前>` で環境を切り替えられる。
 | `lake env` のキャッシュ | `~/.local/state/leani/lake-env/`           |
 
 `XDG_CONFIG_HOME` と `XDG_STATE_HOME` を設定していれば、leani は `~/.config` と `~/.local/state` の代わりにそのディレクトリを使う。
-実際の場所は `leani -V` で確認できる。
+`lake env` のキャッシュ以外の場所は、`leani -V` で確認できる。
