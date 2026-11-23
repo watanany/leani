@@ -826,6 +826,77 @@ fn add_env(repl: &Driver, text: &str) {
     std::fs::write(&config, conf).expect("write config");
 }
 
+/// 起動したシェルの toolchain を使わずに、dir で lake を実行する。
+fn lake(dir: &std::path::Path, args: &[&str]) {
+    let got = std::process::Command::new("lake")
+        .args(args)
+        .current_dir(dir)
+        .env_remove("ELAN_TOOLCHAIN")
+        .env_remove("LEAN_PATH")
+        .output()
+        .expect("lake");
+    assert!(
+        got.status.success(),
+        "lake {args:?}: {}",
+        String::from_utf8_lossy(&got.stderr)
+    );
+}
+
+mod 起動したあとの変更 {
+    //! ja: 起動したあとの変更
+    //!
+    //! 原因を直してから :restart すれば、leani を起動し直さずに続けられる。
+    use super::*;
+
+    /// ja: Lake プロジェクトの環境で依存を足してから :restart を実行し、その依存を import したファイルを :l で読み込むと、依存の宣言を評価する
+    #[story("G6")]
+    #[test]
+    fn lake_プロジェクトの環境で依存を足してから_restart_を実行し_その依存を_import_したファイルを_l_で読み込むと_依存の宣言を評価する()
+     {
+        let mut repl = Driver::new();
+        let tc = format!("{}\n", repl.repl.eng().toolchain());
+        let dep = repl.tmp().join("dep");
+        let proj = repl.tmp().join("proj");
+        for dir in [&dep, &proj] {
+            std::fs::create_dir(dir).expect("mkdir");
+            std::fs::write(dir.join("lean-toolchain"), &tc).expect("write");
+        }
+        std::fs::write(
+            dep.join("lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        )
+        .expect("write");
+        std::fs::write(dep.join("Dep.lean"), "def depValue := 7\n").expect("write");
+        lake(&dep, &["build", "Dep"]);
+        std::fs::write(proj.join("lakefile.toml"), "name = \"proj\"\n").expect("write");
+        add_env(
+            &repl,
+            &format!(
+                "\n[env.proj]\nimports = []\nproject = \"{}\"\n",
+                proj.display()
+            ),
+        );
+        repl.feed(&[":env proj"]);
+
+        // 起動したあとに依存を足す。
+        std::fs::write(
+            proj.join("lakefile.toml"),
+            format!(
+                "name = \"proj\"\n\n[[require]]\nname = \"dep\"\npath = \"{}\"\n",
+                dep.display()
+            ),
+        )
+        .expect("write");
+        lake(&proj, &["update"]);
+        repl.feed(&[":restart"]);
+
+        let used = repl.tmp().join("use.lean");
+        std::fs::write(&used, "import Dep\n\ndef viaDep := depValue\n").expect("write");
+        let out = repl.feed(&[&format!(":l {}", used.display())]);
+        assert!(repl.feed(&["viaDep"]).contains('7'), "{out}");
+    }
+}
+
 mod ファイルの読み書き {
     //! ja: ファイルの読み書き
     use super::*;

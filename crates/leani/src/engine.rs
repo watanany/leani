@@ -148,17 +148,12 @@ impl Engine {
     ///
     /// エンジンを用意する進み具合は `out` に出す。
     pub fn new(ctx: &Ctx, cfg: EnvConfig, out: &mut dyn Write) -> Result<Engine, EngineFault> {
-        let tc = toolchain(ctx, out, &cfg)?;
-        let dir = ensure_engine(ctx, out, cfg.engine.as_deref(), &tc, false)?;
-        let warning = toolchain_warning(
-            cfg.engine.is_some(),
-            read_text(&format!("{dir}/lean-toolchain"))
-                .unwrap_or_default()
-                .trim(),
-            &tc,
-            &dir,
-        );
-        let proc_env = proc_env(ctx, out, &cfg, &tc, &dir)?;
+        let Ready {
+            tc,
+            dir,
+            warning,
+            proc_env,
+        } = ready(ctx, &cfg, out)?;
         let mut eng = Engine {
             ctx: ctx.clone(),
             cfg,
@@ -665,8 +660,24 @@ impl Engine {
     }
 
     /// 異常終了した、または中断されたエンジンを再起動し、宣言を replay する。
-    pub fn restart(&mut self) -> Result<Replay, EngineFault> {
+    ///
+    /// 再起動する前に、toolchain、エンジン、lake env を用意し直す。起動したときの
+    /// ものを使い続けると、lean-toolchain を上げたときや、`lake update` で依存を
+    /// 足したときや、エンジンのディレクトリが消えたときに、原因を直しても
+    /// `:restart` が失敗し続ける。用意し直せなければ、何も変えずに理由を返す。
+    /// 進み具合は `out` に出す。
+    pub fn restart(&mut self, out: &mut dyn Write) -> Result<Replay, EngineFault> {
+        let Ready {
+            tc,
+            dir,
+            warning,
+            proc_env,
+        } = ready(&self.ctx, &self.cfg, out)?;
         self.kill();
+        self.tc = tc;
+        self.dir = dir;
+        self.warning = warning;
+        self.proc_env = proc_env;
         self.spawn()?;
 
         // boot が失敗しても、宣言は失わないようにする。やり直せば replay できる。
@@ -978,6 +989,36 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+/// エンジンを起動する前に決めること。
+struct Ready {
+    tc: String,
+    dir: String,
+    warning: Option<String>,
+    proc_env: BTreeMap<String, String>,
+}
+
+/// toolchain を決め、エンジンを用意し、repl に渡す環境変数を作る。起動するときと
+/// 再起動するときに使う。
+fn ready(ctx: &Ctx, cfg: &EnvConfig, out: &mut dyn Write) -> Result<Ready, EngineFault> {
+    let tc = toolchain(ctx, out, cfg)?;
+    let dir = ensure_engine(ctx, out, cfg.engine.as_deref(), &tc, false)?;
+    let warning = toolchain_warning(
+        cfg.engine.is_some(),
+        read_text(&format!("{dir}/lean-toolchain"))
+            .unwrap_or_default()
+            .trim(),
+        &tc,
+        &dir,
+    );
+    let proc_env = proc_env(ctx, out, cfg, &tc, &dir)?;
+    Ok(Ready {
+        tc,
+        dir,
+        warning,
+        proc_env,
+    })
 }
 
 /// repl に渡す環境変数。エンジンの .olean の場所を LEAN_PATH の先頭に足す。

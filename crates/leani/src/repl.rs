@@ -547,7 +547,7 @@ impl Repl {
     /// 宣言は `Engine` 側に残るので、ユーザーは原因を直してから `:restart` で再実行
     /// できる。ここでエラーを返すとセッションごと終了するので、エラーは返さない。
     fn revive(&mut self) -> Option<Replay> {
-        let out = match self.eng.restart() {
+        let out = match self.eng.restart(&mut ToOutput(self.out.as_mut())) {
             Ok(out) => out,
             Err(EngineFault::Interrupted) => {
                 self.out.write(
