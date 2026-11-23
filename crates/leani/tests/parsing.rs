@@ -2284,6 +2284,23 @@ mod 証明モードで送るタクティク {
     }
 }
 
+mod 証明モードを終えるコマンドの判定 {
+    //! ja: 証明モードを終えるコマンドの判定
+    use super::*;
+
+    /// ja: :done と :q と :quit の行には true を返し、ほかのコマンドの行には false を返す
+    #[story("E1")]
+    #[test]
+    fn done_と_q_と_quit_の行には_true_を返し_ほかのコマンドの行には_false_を返す() {
+        for line in [":done", ":q", ":quit", ":q  "] {
+            assert!(pure::ends_proof(line), "{line:?}");
+        }
+        for line in [":goals", ":qq", ":undo", "q", "exact rfl"] {
+            assert!(!pure::ends_proof(line), "{line:?}");
+        }
+    }
+}
+
 mod sorry_の置き換え {
     //! ja: sorry の置き換え
     //!

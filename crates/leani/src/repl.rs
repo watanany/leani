@@ -23,11 +23,11 @@ use std::time::Instant;
 use leani_core::abbrev::{abbrev_lookup, abbrev_table};
 use leani_core::pure::{
     Style, abspath, balanced, block_continues, cache_usable, classify, classify_tac, complete_hits,
-    continues, errors, expand_home, full_names, grouped_tactic, has_error, head_line, indent,
-    indent_code, int, last_json, lean_str, lean_strs, list, loogle_text, messages, meta_names,
-    name_chunk, nested_action, not_evaluable_reason, only_comments, only_queries, own_names,
-    save_body, scope_of, sorries, splice_sorry, strip_imports, tactic_parse_error, tactic_step,
-    tactic_undo, text, try_this,
+    continues, ends_proof, errors, expand_home, full_names, grouped_tactic, has_error, head_line,
+    indent, indent_code, int, last_json, lean_str, lean_strs, list, loogle_text, messages,
+    meta_names, name_chunk, nested_action, not_evaluable_reason, only_comments, only_queries,
+    own_names, save_body, scope_of, sorries, splice_sorry, strip_imports, tactic_parse_error,
+    tactic_step, tactic_undo, text, try_this,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
@@ -1021,7 +1021,11 @@ impl Repl {
         } else if META_LINE.is_match(line) {
             // ブロックの入力をやめる
             let src = self.buf.join("\n");
-            let kind = self.ready;
+            // 証明モードの :q は証明をやめるコマンドなので、完結したブロックも送らずに
+            // 捨てる。送ると、証明が終わって証明モードを抜けたあとの :q になり、
+            // leani が終了する。
+            let quitting = self.proof.is_some() && ends_proof(line);
+            let kind = self.ready.filter(|_| !quitting);
             self.buf.clear();
             self.ready = None;
             match kind {

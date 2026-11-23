@@ -2256,6 +2256,29 @@ mod 証明モード {
     //! ja: 証明モード
     use super::*;
 
+    /// ja: 入力途中のブロックがあるときに :q を実行すると、ブロックを送らずに証明モードを終了し、leani を終了しない
+    #[story("E1")]
+    #[test]
+    fn 入力途中のブロックがあるときに_q_を実行すると_ブロックを送らずに証明モードを終了し_leani_を終了しない()
+     {
+        // ブロックを送ると、証明が終わって証明モードを抜けたあとの :q になり、
+        // leani が終了する。証明モードの :q は証明をやめるコマンドなので、
+        // ブロックも捨てる。
+        let mut repl = Driver::new();
+        repl.feed(&[
+            "theorem quitMid : 1 = 1 := by sorry",
+            ":prove",
+            "exact",
+            "  rfl",
+        ]);
+        let mut quit = true;
+        let out = repl.feed_with(":q", |r| quit = r.feed(":q"));
+        assert!(!quit, "leani を終了した: {out}");
+        assert!(out.contains("証明モードを終了した"), "{out}");
+        assert!(repl.repl.proof().is_none());
+        assert_eq!(repl.declarations(), ["theorem quitMid : 1 = 1 := by sorry"]);
+    }
+
     /// ja: exact? を入力して証明が終わると、exact? の代わりに提案の exact を宣言に書く
     #[story("E2")]
     #[test]

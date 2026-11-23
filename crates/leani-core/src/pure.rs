@@ -1344,6 +1344,14 @@ pub fn continues(line: &str) -> bool {
     indented(line) || line.trim_start().starts_with('|')
 }
 
+/// 証明モードを終える `:` のコマンド (`:done`、`:q`、`:quit`) の行か。
+pub fn ends_proof(line: &str) -> bool {
+    matches!(
+        line.split_whitespace().next(),
+        Some(":done" | ":q" | ":quit")
+    )
+}
+
 /// 完結しているが、続きの行がありうるので空行を待つべきか。
 pub fn block_continues<S: AsRef<str>>(buf: &[S], src: &str) -> bool {
     let last_continues = match buf {
