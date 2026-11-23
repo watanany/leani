@@ -1353,11 +1353,12 @@ impl Repl {
         let Some(resp) = resp else {
             return;
         };
+        // PANIC したときも、このタクティクを直前の入力として覚える。覚えないと、
+        // 続きの行をその前のタクティクにつなげ、その前のタクティクを取り消して送り直す。
+        self.last = Some(last_tactic(src, false));
         if panic_check(self.out.as_mut(), self.style, &resp) {
             return;
         }
-
-        self.last = Some(last_tactic(src, false));
 
         if let Some(message) = text(&resp, "message").filter(|m| !m.is_empty()) {
             // エンジンが直接返すエラー。パースエラーなら、括弧で囲まずに読み直したエラーを

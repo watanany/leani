@@ -2479,6 +2479,28 @@ mod 証明モード {
         assert!(proof.script.is_empty());
     }
 
+    /// ja: タクティクの応答でエンジンが PANIC したあとに続きの行を入力すると、PANIC したタクティクに続きの行をつなげて送り、その前のタクティクを取り消さない
+    #[story("E1", "F1")]
+    #[test]
+    fn タクティクの応答でエンジンが_panic_したあとに続きの行を入力すると_panic_したタクティクに続きの行をつなげて送り_その前のタクティクを取り消さない()
+     {
+        // PANIC したタクティクを直前の入力として覚えないと、続きの行をその前の
+        // タクティクにつなげ、その前のタクティクを取り消してから送り直す。
+        let mut repl = Driver::new();
+        repl.feed(&["theorem panicNext : 1 = 1 ∧ 2 = 2 := by sorry", ":prove"]);
+        repl.feed(&["constructor"]);
+        repl.hook(|stage| match stage {
+            Stage::Read(obj, resp) if is_tactic(obj) => Hooked::Reply(with_panic(resp)),
+            _ => Hooked::Pass,
+        });
+        assert!(repl.feed(&["skip"]).contains("PANIC した"));
+        repl.unhook();
+        let out = repl.block(&["  <;> rfl"]);
+        assert!(out.contains("⊢ 2 = 2") && !out.contains('∧'), "{out}");
+        let proof = repl.repl.proof().expect("proof");
+        assert_eq!(proof.script, ["constructor", "skip\n  <;> rfl"]);
+    }
+
     /// ja: エンジンが読み取れない提案を返すと、読み取れなかったと表示して入力したタクティクを記録する
     #[story("E2")]
     #[test]
