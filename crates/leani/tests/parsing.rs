@@ -840,6 +840,35 @@ mod 起動前の準備 {
         touch(&tc, 3);
         assert!(boot::lake_env_stale(&path_str(&cache), &path_str(&project)));
     }
+
+    /// ja: キャッシュより新しい lakefile.toml か lakefile.lean があれば、キャッシュが古いと判定する
+    #[story("G4", "G6")]
+    #[test]
+    fn キャッシュより新しい_lakefile_toml_か_lakefile_lean_があれば_キャッシュが古いと判定する() {
+        // lakefile に require を足して lake update をしていないとき、lake env を実行すれば
+        // manifest に無いという理由を表示できる。キャッシュを使うと import の失敗だけになる。
+        for name in ["lakefile.toml", "lakefile.lean"] {
+            let dir = tmp();
+            let project = dir.path().join("proj");
+            fs::create_dir(&project).expect("mkdir");
+            let lakefile = project.join(name);
+            fs::write(&lakefile, "").expect("write");
+            let cache = dir.path().join("cache");
+            fs::write(&cache, "LEAN_PATH=old\n").expect("write");
+
+            touch(&lakefile, 1);
+            touch(&cache, 2);
+            assert!(!boot::lake_env_stale(
+                &path_str(&cache),
+                &path_str(&project)
+            ));
+            touch(&lakefile, 3);
+            assert!(
+                boot::lake_env_stale(&path_str(&cache), &path_str(&project)),
+                "{name}"
+            );
+        }
+    }
 }
 
 mod エンジンのバージョン {

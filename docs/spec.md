@@ -9,7 +9,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 534 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 535 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -649,6 +649,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - どの環境も起動できないときに端末で :env を実行すると、内部エラーにせずに理由を返してループを抜ける (engine / 切り替えに失敗したとき)
 - 設定にエラーがあると、エラーを表示してセルを失敗させ、次のセルで起動をやり直す (kernel / 起動と再起動の失敗)
 - キャッシュより新しい lean-toolchain があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
+- キャッシュより新しい lakefile.toml か lakefile.lean があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
 - 自分でビルドしたエンジンの toolchain が違えば、両方のバージョンとビルドし直すコマンドを含む警告を返す (parsing / エンジンのバージョン)
 - toolchain が同じか、leani が用意したエンジンか、toolchain を読めなければ None を返す (parsing / エンジンのバージョン)
 - 既定の配布元を省いた toolchain を、省かない toolchain とバージョンだけで比べる (parsing / エンジンのバージョン)
@@ -724,6 +725,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
 - Lake プロジェクトの環境で依存を足してから :restart を実行し、その依存を import したファイルを :l で読み込むと、依存の宣言を評価する (engine / 起動したあとの変更)
 - キャッシュより新しい lean-toolchain があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
+- キャッシュより新しい lakefile.toml か lakefile.lean があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
 - import だけを指定したら、default でなく、その import の plain の環境を選ぶ (parsing / 起動する環境の決め方)
 - 設定ファイルが無ければ空の設定を返す (parsing / 設定ファイルの読み込み)
 - エンジンの olean の場所を、lake env の LEAN_PATH か、プロジェクトが無ければ起動時の LEAN_PATH の先頭に足す (parsing / lake env の取得)

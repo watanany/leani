@@ -553,8 +553,15 @@ pub fn lake_env(
 
 // これらのファイルがキャッシュより新しければ取得し直す。manifest は依存パッケージの
 // バージョン、lean-toolchain は core のバージョンを決める。どちらが変わっても
-// LEAN_PATH は変わる。
-const LAKE_ENV_INPUTS: [&str; 2] = ["lake-manifest.json", "lean-toolchain"];
+// LEAN_PATH は変わる。lakefile に require を足して lake update をしていないときは、
+// lake env を実行すれば manifest に無いという理由を表示できる。キャッシュを使うと、
+// 理由の分からない import の失敗になる。
+const LAKE_ENV_INPUTS: [&str; 4] = [
+    "lake-manifest.json",
+    "lean-toolchain",
+    "lakefile.toml",
+    "lakefile.lean",
+];
 
 /// キャッシュが無いか、プロジェクトのファイルより古いか。判断できなければ取得し直す
 /// (確認しているあいだにファイルが削除されることがある)。
