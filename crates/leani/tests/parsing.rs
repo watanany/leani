@@ -289,6 +289,47 @@ mod 宣言の名前の取り出し {
     }
 }
 
+mod 環境を変えないコマンドだけの入力 {
+    //! ja: 環境を変えないコマンドだけの入力
+    //!
+    //! 宣言のログに残すかどうかを決めるために使う。
+    use super::*;
+
+    /// ja: #eval と #check だけの入力には true を返す
+    #[story("F2")]
+    #[test]
+    fn eval_と_check_だけの入力には_true_を返す() {
+        let cases = [
+            "#eval 1 + 1",
+            "#check Nat.succ",
+            "-- メモ\n#eval [1, 2]\n  |>.length",
+            "/- メモ\n-/\n#print axioms foo\n#reduce 2 + 2",
+        ];
+        for src in cases {
+            assert!(pure::only_queries(src), "true にならない: {src:?}");
+        }
+    }
+
+    /// ja: 宣言か知らないコマンドを含む入力、閉じないコメントを含む入力、コマンドの無い入力には false を返す
+    #[story("F2")]
+    #[test]
+    fn 宣言か知らないコマンドを含む入力_閉じないコメントを含む入力_コマンドの無い入力には_false_を返す()
+     {
+        let cases = [
+            "def x := 1",
+            "#eval 1\ndef x := 1",
+            "#guard_msgs in\ndef x := 1",
+            "#check_x 1",
+            "#eval 1 /- 閉じない",
+            "",
+            "-- メモ",
+        ];
+        for src in cases {
+            assert!(!pure::only_queries(src), "false にならない: {src:?}");
+        }
+    }
+}
+
 mod 補完する名前の切り出し {
     //! ja: 補完する名前の切り出し
     use super::*;

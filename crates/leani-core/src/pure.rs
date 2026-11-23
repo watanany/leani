@@ -521,6 +521,57 @@ fn code_of(line: &str) -> Option<String> {
     }
 }
 
+/// 環境を変えないコマンド。実行しても宣言は増えない。
+const QUERIES: &[&str] = &[
+    "#eval",
+    "#eval!",
+    "#check",
+    "#check_failure",
+    "#print",
+    "#reduce",
+    "#synth",
+    "#where",
+    "#version",
+    "#help",
+    "#instances",
+];
+
+/// 入力が、環境を変えないコマンド (`#eval`、`#check` など) だけでできているか。
+///
+/// 宣言のログに残すかどうかを決めるために使う。`#eval` をログに残すと、再起動の
+/// たびに `#eval` を実行し直し、`:undo` が宣言として数え、`:save` がファイルに書く。
+/// 1 桁目から始まる行をコマンドの始まりとして読み、字下げした行は前のコマンドの
+/// 続きとして読む。判定できない形 (閉じないブロックコメントの前にコードがある行
+/// など) は false にする。宣言をログから落とすほうが、`#eval` を残すより困る。
+pub fn only_queries(src: &str) -> bool {
+    let mut depth = 0;
+    let mut seen = false;
+    for line in src.lines() {
+        let one = line.trim();
+        let head = !line.starts_with(char::is_whitespace);
+        match (depth, code_of(one).as_deref()) {
+            (1.., _) => depth = comment_depth(line, depth),
+            (0, None) if one.starts_with("/-") => depth = comment_depth(line, 0),
+            (0, None) => return false,
+            (0, Some("")) => {}
+            (0, Some(_)) if !head => {}
+            (0, Some(code)) if is_query(code) => seen = true,
+            (0, Some(_)) => return false,
+        }
+    }
+    seen
+}
+
+/// 行が環境を変えないコマンドで始まるか。コメントと前後の空白は取り除いてある
+/// 行を受け取る。
+fn is_query(code: &str) -> bool {
+    let word = code
+        .split(|c: char| !(c.is_alphanumeric() || matches!(c, '#' | '_' | '!')))
+        .next()
+        .unwrap_or("");
+    QUERIES.contains(&word)
+}
+
 /// 先頭のヘッダ領域にある `module` と import を、行番号と一緒に返す。
 ///
 /// ヘッダ領域は、空行、コメント、`module`、import が続く範囲。行の中で閉じるコメントは

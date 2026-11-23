@@ -1342,6 +1342,22 @@ mod 書き出しに含める宣言 {
         assert!(repl.feed(&["fromFile"]).contains('2'));
         assert!(repl.feed(&["typed"]).contains('3'));
     }
+
+    /// ja: #eval と #check を実行してから :save を実行すると、入力した宣言だけを書き出す
+    #[story("B3")]
+    #[test]
+    fn eval_と_check_を実行してから_save_を実行すると_入力した宣言だけを書き出す() {
+        let mut repl = Driver::new();
+        let out = repl.tmp().join("queries.lean").display().to_string();
+        repl.feed(&["def typed := 3"]);
+        repl.feed(&["#eval typed"]);
+        repl.feed(&["#check typed"]);
+        repl.feed(&[&format!(":save {out}")]);
+
+        let text = std::fs::read_to_string(&out).expect("read");
+        assert!(text.contains("def typed := 3"), "宣言が無い:\n{text}");
+        assert!(!text.contains('#'), "#eval か #check がある:\n{text}");
+    }
 }
 
 mod 書き直しをやめたとき {
@@ -1701,6 +1717,18 @@ mod 宣言の取り消し {
         repl.feed(&[":undo 2"]);
         assert_eq!(repl.declarations(), ["def u1 := 1"]);
         assert!(repl.feed(&["u1"]).contains('1'));
+    }
+
+    /// ja: #eval を実行してから :undo を実行すると、#eval の前の宣言を取り消す
+    #[story("F2")]
+    #[test]
+    fn eval_を実行してから_undo_を実行すると_eval_の前の宣言を取り消す() {
+        let mut repl = Driver::new();
+        repl.feed(&["def u1 := 1"]);
+        repl.feed(&["def u2 := 2"]);
+        repl.feed(&["#eval u2"]);
+        repl.feed(&[":undo"]);
+        assert_eq!(repl.declarations(), ["def u1 := 1"]);
     }
 }
 

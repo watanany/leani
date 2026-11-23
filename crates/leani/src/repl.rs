@@ -25,8 +25,9 @@ use leani_core::pure::{
     Style, abspath, balanced, block_continues, cache_usable, classify, classify_tac, complete_hits,
     continues, errors, expand_home, full_names, grouped_tactic, has_error, head_line, indent,
     indent_code, int, last_json, lean_str, lean_strs, list, loogle_text, messages, meta_names,
-    name_chunk, nested_action, not_evaluable_reason, own_names, save_body, scope_of, sorries,
-    splice_sorry, strip_imports, tactic_parse_error, tactic_step, tactic_undo, text, try_this,
+    name_chunk, nested_action, not_evaluable_reason, only_queries, own_names, save_body, scope_of,
+    sorries, splice_sorry, strip_imports, tactic_parse_error, tactic_step, tactic_undo, text,
+    try_this,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
@@ -1273,7 +1274,9 @@ impl Repl {
             return false;
         }
 
-        let advanced = !has_error(&resp) && resp.get("env").is_some();
+        // `#eval` や `#check` だけの入力は宣言ではないので、環境を進めず log にも
+        // 残さない。残すと、再起動のたびに実行し直し、:undo と :save が宣言として扱う。
+        let advanced = !has_error(&resp) && resp.get("env").is_some() && !only_queries(src);
         if advanced {
             self.eng.accept(&resp, src);
         }
