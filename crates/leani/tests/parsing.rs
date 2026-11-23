@@ -738,6 +738,24 @@ mod レスポンスの切り出し {
         let got = pure::first_response(buf).expect("レスポンスを読めない");
         assert_eq!(got["messages"][0]["data"], "a\n\nb");
     }
+
+    /// ja: JSON でない行のあとに JSON と空行が届いたら、JSON でない行を飛ばして JSON を読んで返す
+    #[story("F4")]
+    #[test]
+    fn json_でない行のあとに_json_と空行が届いたら_json_でない行を飛ばして_json_を読んで返す() {
+        // 飛ばさないと、どの空行で切っても JSON として読めず、応答を待ち続ける。
+        for buf in [
+            "hello\n{\"env\": 1}\n\n",
+            "hello\n\n{\"env\": 1}\n\n",
+            "{oops\n\n{\"env\": 1}\n\n",
+        ] {
+            assert_eq!(
+                pure::first_response(buf),
+                Some(json!({"env": 1})),
+                "{buf:?}"
+            );
+        }
+    }
 }
 
 mod エンジンの_panic {

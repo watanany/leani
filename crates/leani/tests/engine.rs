@@ -930,6 +930,28 @@ mod ファイルの読み書き {
         assert!(repl.feed(&["saved"]).contains('7'));
     }
 
+    /// ja: :l で送ったファイルにエンジンが message だけの応答を返すと、そのメッセージを表示し、今の環境を残す
+    #[story("B4", "F1")]
+    #[test]
+    fn l_で送ったファイルにエンジンが_message_だけの応答を返すと_そのメッセージを表示し_今の環境を残す()
+     {
+        // repl はリクエスト全体を拒否すると {"message": ...} を返し、messages も env も
+        // 付けない。これを成功として扱うと、env の無い応答で今の環境を置き換える。
+        let mut repl = Driver::new();
+        repl.feed(&["def kept := 3"]);
+        let path = file(&repl, "refused.lean", "def refused := 1\n");
+        repl.hook(|stage| match stage {
+            Stage::Before(obj) if cmd(obj).contains("def refused") => {
+                Hooked::Reply(json!({ "message": "Unknown environment." }))
+            }
+            _ => Hooked::Pass,
+        });
+        let out = repl.feed(&[&format!(":l {path}")]);
+        assert!(out.contains("Unknown environment."), "{out}");
+        repl.unhook();
+        assert!(repl.feed(&["kept"]).contains('3'));
+    }
+
     /// ja: エラーのあるファイルを :l で読み込むと、読み込めなかったと表示し、今の環境を残す
     #[story("B4", "F1")]
     #[test]

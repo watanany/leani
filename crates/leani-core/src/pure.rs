@@ -445,8 +445,13 @@ pub fn errors(resp: &Json) -> Vec<&Json> {
         .collect()
 }
 
+/// エラーのメッセージがあるか、repl がリクエスト全体を拒否したか。
+///
+/// 拒否したとき (env や proofState が無いときなど)、repl は `{"message": ...}` だけを
+/// 返し、messages も env も付けない。これを成功として扱うと、呼び出し側が env の無い
+/// 応答で今の環境を置き換える。
 pub fn has_error(resp: &Json) -> bool {
-    !errors(resp).is_empty()
+    !errors(resp).is_empty() || resp.get("message").is_some()
 }
 
 /// info メッセージだけを連結したもの。#eval の出力はここに含まれる。
@@ -1078,11 +1083,22 @@ pub fn save_body(srcs: &[String], orphans: &[String]) -> String {
 ///
 /// レスポンスは空行で終わる。JSON の中に空行が含まれることもあるので、空行の位置を
 /// 順に試して、最初にパースできたものを使う。
+///
+/// レスポンスの前に JSON でない行 (Lean のコードが stdout に出した文字列など) が
+/// あれば飛ばす。`{` で始まる行を、前から順にレスポンスの始まりとして試す。先頭から
+/// しか試さないと、どの空行で切っても読めず、レスポンスを待ち続ける。
 pub fn first_response(buf: &str) -> Option<Json> {
     static BLANK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n[ \t]*\n").expect("正規表現"));
-    BLANK
-        .find_iter(buf)
-        .find_map(|m| as_response(&buf[..m.start()]))
+    let starts = std::iter::once(0)
+        .chain(buf.match_indices('\n').map(|(i, _)| i + 1))
+        .filter(|&i| buf[i..].starts_with('{'))
+        .collect::<Vec<_>>();
+    BLANK.find_iter(buf).find_map(|m| {
+        starts
+            .iter()
+            .take_while(|&&i| i < m.start())
+            .find_map(|&i| as_response(&buf[i..m.start()]))
+    })
 }
 
 /// text をレスポンスとしてパースする。パースできなければ None。
