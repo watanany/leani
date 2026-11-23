@@ -172,6 +172,23 @@ mod 略記の入力 {
         assert!(line.contains("#check (·.succ : Nat →)"), "{line}");
     }
 
+    /// ja: Tab の候補を開いたまま略記のあとに space を入力すると、記号に変換して space を残す
+    #[story("C5")]
+    #[test]
+    fn tab_の候補を開いたまま略記のあとに_space_を入力すると_記号に変換して_space_を残す() {
+        let mut term = Terminal::start();
+        term.type_keys("#check Nat.su\t");
+        let end = Instant::now() + Duration::from_secs(30);
+        while !term.screen_text().contains("Nat.sub") {
+            assert!(Instant::now() < end, "{}", term.screen_text());
+            term.settle(0.2);
+        }
+        term.type_keys("\\to ");
+        term.settle(0.2);
+        let line = term.cursor_line();
+        assert!(line.contains("#check Nat.su→ "), "{line}");
+    }
+
     /// ja: 略記でない名前のあとで Tab を押すと、名前を補完する
     #[story("C8", "D1")]
     #[test]
@@ -199,6 +216,49 @@ mod 履歴 {
         let entries = term.saved_history();
         assert_eq!(entries.len(), 1, "{entries:?}");
         assert_eq!(entries[0].matches('\n').count(), 2, "{:?}", entries[0]);
+    }
+
+    /// ja: :{ と :} で囲んだブロックを実行すると、:{ と :} を含めた 1 件を履歴に保存する
+    #[story("C3", "F3")]
+    #[test]
+    fn と_で囲んだブロックを実行すると_と_を含めた_1_件を履歴に保存する() {
+        let mut term = Terminal::start();
+        explicit_block(&mut term);
+        let entries = term.saved_history();
+        assert_eq!(
+            entries,
+            vec![":{\n#eval match 1 with\n  | 0 => \"zero\"\n\n  | _ => \"other\"\n:}".to_string()],
+        );
+    }
+
+    /// ja: :{ と :} で囲んだブロックのあとに Ctrl-P を押してから Enter を押すと、ブロック全体を 1 つの入力として送る
+    #[story("C3")]
+    #[test]
+    fn と_で囲んだブロックのあとに_ctrl_p_を押してから_enter_を押すと_ブロック全体を_1_つの入力として送る()
+     {
+        let mut term = Terminal::start();
+        explicit_block(&mut term);
+        term.type_keys("\x10");
+        term.settle(0.2);
+        // 空行で区切って送っていたら、`| 0 => "zero"` までの式がエラーになる。
+        let out = term.line_until("", PROMPT, 40);
+        assert!(out.contains("\"other\""), "{out}");
+        assert!(!out.contains("Missing cases"), "{out}");
+    }
+
+    /// 空行を含む式を、`:{` と `:}` で囲んで実行する。
+    fn explicit_block(term: &mut Terminal) {
+        for one in [
+            ":{",
+            "#eval match 1 with",
+            "  | 0 => \"zero\"",
+            "",
+            "  | _ => \"other\"",
+        ] {
+            term.type_keys(&format!("{one}\r"));
+            term.wait_prompt("|", 20);
+        }
+        term.line(":}");
     }
 
     /// ja: ブロックのあとに Ctrl-P を 1 回押してから Enter を押すと、ブロック全体を呼び出して 1 つの入力として送る

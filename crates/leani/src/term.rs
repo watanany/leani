@@ -27,11 +27,10 @@ use leani_core::abbrev::expand_abbrev;
 use leani_core::pure::Style;
 use leani_read::places::Ctx;
 use reedline::{
-    ColumnarMenu, Completer, CompletionResult, EditCommand, Emacs, FileBackedHistory, Highlighter,
-    History, HistoryItem, HistoryItemId, HistorySessionId, KeyCode, KeyModifiers, MenuBuilder,
-    Prompt, PromptEditMode, PromptHistorySearch, PromptHistorySearchStatus, Reedline,
-    ReedlineEvent, ReedlineMenu, SearchQuery, Signal, Span, StyledText, Suggestion,
-    default_emacs_keybindings,
+    ColumnarMenu, Completer, CompletionResult, Emacs, FileBackedHistory, Highlighter, History,
+    HistoryItem, HistoryItemId, HistorySessionId, KeyCode, KeyModifiers, MenuBuilder, Prompt,
+    PromptEditMode, PromptHistorySearch, PromptHistorySearchStatus, Reedline, ReedlineEvent,
+    ReedlineMenu, SearchQuery, Signal, Span, StyledText, Suggestion, default_emacs_keybindings,
 };
 
 use crate::cli::{Line, LineSource};
@@ -107,12 +106,18 @@ const TAB: &str = "completion";
 
 fn keys() -> reedline::Keybindings {
     let mut keys = default_emacs_keybindings();
+    // reedline はメニューを 1 つしか開かないので、Tab の候補を開いているあいだは
+    // space のメニューを開けない。そのときは Tab の候補を閉じてから開く。候補は
+    // 選ばずに閉じる (space で候補を確定しない)。
     keys.add_binding(
         KeyModifiers::NONE,
         KeyCode::Char(' '),
         ReedlineEvent::UntilFound(vec![
             ReedlineEvent::Menu(SPACE.to_string()),
-            ReedlineEvent::Edit(vec![EditCommand::InsertChar(' ')]),
+            ReedlineEvent::Multiple(vec![
+                ReedlineEvent::Esc,
+                ReedlineEvent::Menu(SPACE.to_string()),
+            ]),
         ]),
     );
     keys.add_binding(

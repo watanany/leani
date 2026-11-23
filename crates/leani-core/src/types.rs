@@ -129,10 +129,12 @@ pub enum Target {
     /// `\name` の途中。記号の候補まで決まる。
     Abbrev { start: usize, symbols: Vec<String> },
     /// `:!` のあと。`command` なら PATH にある実行できるコマンド、でなければパス。
+    /// `word` は引用符とエスケープを外した語。`quote` は、語の途中で閉じていない引用符。
     Shell {
         start: usize,
         word: String,
         command: bool,
+        quote: Option<char>,
     },
     /// `:` コマンドの名前。
     Meta { start: usize, prefix: String },

@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use leani_core::pure::{completion_target, expand_home, pick};
+use leani_core::pure::{completion_target, expand_home, pick, shell_escape};
 use leani_core::types::{Candidate, Target};
 
 use crate::places::Ctx;
@@ -29,10 +29,10 @@ pub fn candidates(
         Target::Abbrev { start, symbols } => (start, symbols),
         Target::Shell {
             word,
-            command: true,
+            command,
+            quote,
             ..
-        } => (text.len(), commands(ctx, &word)),
-        Target::Shell { word, .. } => (text.len(), paths(ctx, &word, false)),
+        } => (text.len(), shell_words(ctx, &word, command, quote)),
         Target::Meta { start, prefix } => (start, pick(meta, &prefix)),
         Target::Path { word, .. } => (text.len(), paths(ctx, &word, true)),
         Target::Env { start, prefix } => (start, pick(&envs(), &prefix)),
@@ -41,6 +41,19 @@ pub fn candidates(
     texts
         .into_iter()
         .map(|text| Candidate { start, text })
+        .collect()
+}
+
+/// `:!` のあとの語の候補。shell が同じ文字に読むように、引用符に合わせてエスケープする。
+fn shell_words(ctx: &Ctx, word: &str, command: bool, quote: Option<char>) -> Vec<String> {
+    let found = if command {
+        commands(ctx, word)
+    } else {
+        paths(ctx, word, false)
+    };
+    found
+        .into_iter()
+        .map(|rest| shell_escape(&rest, quote))
         .collect()
 }
 
@@ -62,6 +75,7 @@ pub fn paths(ctx: &Ctx, word: &str, lean_only: bool) -> Vec<String> {
 }
 
 /// `word` で始まる、PATH にある実行できるコマンドの候補。`word` が空なら出さない。
+/// PATH に同じディレクトリや同じ名前のコマンドがあっても、候補は名前ごとに 1 つにする。
 pub fn commands(ctx: &Ctx, word: &str) -> Vec<String> {
     let executable = |full: &Path| {
         full.is_dir()
@@ -82,6 +96,7 @@ pub fn commands(ctx: &Ctx, word: &str) -> Vec<String> {
         .map(|(_, rest)| rest)
         .collect();
     found.sort();
+    found.dedup();
     found
 }
 

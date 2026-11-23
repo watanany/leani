@@ -176,6 +176,50 @@ mod shell_コマンドの_tab_補完 {
         assert_eq!(completions(":! ./notes.l"), ["ean"]);
     }
 
+    /// ja: PATH に同じディレクトリが 2 回あると、同じコマンドの候補を 1 つだけ返す
+    #[story("B5")]
+    #[test]
+    fn path_に同じディレクトリが_2_回あると_同じコマンドの候補を_1_つだけ返す() {
+        let (mut ctx, _dir) = place();
+        ctx.path = format!("{0}:{0}", ctx.path);
+        assert_eq!(completions_in(&ctx, ":! leanf", &Vec::new), ["oo"]);
+    }
+
+    /// ja: tab のあとの語には、ファイルのパスを候補に返す
+    #[story("B5")]
+    #[test]
+    fn tab_のあとの語には_ファイルのパスを候補に返す() {
+        assert_eq!(completions(":! cat\tnotes."), ["lean", "md"]);
+    }
+
+    /// ja: 引用符の中の空白かエスケープした空白のあとには、空白を含むファイル名の残りを候補に返す
+    #[story("B5")]
+    #[test]
+    fn 引用符の中の空白かエスケープした空白のあとには_空白を含むファイル名の残りを候補に返す() {
+        let (ctx, dir) = place();
+        fs::write(dir.path().join("my notes.lean"), "").expect("write");
+        assert_eq!(
+            completions_in(&ctx, ":! cat \"my no", &Vec::new),
+            ["tes.lean"]
+        );
+        assert_eq!(
+            completions_in(&ctx, ":! cat my\\ no", &Vec::new),
+            ["tes.lean"]
+        );
+    }
+
+    /// ja: 引用符の外では、空白を含むファイル名の候補の空白をエスケープする
+    #[story("B5")]
+    #[test]
+    fn 引用符の外では_空白を含むファイル名の候補の空白をエスケープする() {
+        let (ctx, dir) = place();
+        fs::write(dir.path().join("my notes.lean"), "").expect("write");
+        assert_eq!(
+            completions_in(&ctx, ":! cat my", &Vec::new),
+            ["\\ notes.lean"]
+        );
+    }
+
     /// ja: 定数名の形をした shell コマンドの引数には、定数名の候補を返さない
     #[story("B5")]
     #[test]

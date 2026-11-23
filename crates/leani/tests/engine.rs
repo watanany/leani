@@ -183,6 +183,19 @@ mod 式の評価 {
         assert!(!out.to_lowercase().contains("error"), "{out}");
     }
 
+    /// ja: do で始まる名前の関数に ← を使った式を渡すと、do で包んで値を表示する
+    #[story("A1", "B1")]
+    #[test]
+    fn do_で始まる名前の関数に_を使った式を渡すと_do_で包んで値を表示する() {
+        let mut repl = Driver::new();
+        let out = repl.feed(&[
+            "def double (n : Nat) : IO Nat := pure (2 * n)",
+            "double (← pure 3)",
+        ]);
+        assert!(out.contains('6'), "{out}");
+        assert!(!out.to_lowercase().contains("error"), "{out}");
+    }
+
     /// ja: BaseIO の action に ← を使った式を入力すると、エラーにせず IO として実行する
     #[story("A1", "B1")]
     #[test]

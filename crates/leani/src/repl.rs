@@ -23,12 +23,12 @@ use std::time::Instant;
 use leani_core::abbrev::{abbrev_lookup, abbrev_table};
 use leani_core::pure::{
     Style, abspath, added_lines, balanced, block_continues, cache_usable, classify, classify_tac,
-    complete_hits, continues, ends_proof, errors, expand_home, full_names, grouped_tactic,
-    has_error, head_line, indent, indent_code, int, last_json, lean_str, lean_strs, list,
-    loogle_text, messages, meta_names, name_chunk, nested_action, not_evaluable_reason,
+    complete_hits, continues, ends_proof, errors, expand_home, explicit_entry, full_names,
+    grouped_tactic, has_error, head_line, indent, indent_code, int, last_json, lean_str, lean_strs,
+    list, loogle_text, messages, meta_names, name_chunk, nested_action, not_evaluable_reason,
     only_comments, only_queries, own_names, save_body, scope_of, sorries, splice_sorry,
-    strip_imports, tactic_parse_error, tactic_step, tactic_undo, tactic_undo_n, text, try_this,
-    undo_count,
+    starts_with_do, strip_imports, tactic_parse_error, tactic_step, tactic_undo, tactic_undo_n,
+    text, try_this, undo_count,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
@@ -878,7 +878,11 @@ impl Repl {
         // 入力した内容は履歴に残す。捨てるのは入力バッファであって、入力の記録
         // ではない。長い宣言の入力を間違えたときに、ユーザーは Ctrl-P で呼び出せる。
         let src = self.buf.join("\n");
-        self.remember(&src);
+        if self.explicit {
+            self.remember(&explicit_entry(&src, false));
+        } else {
+            self.remember(&src);
+        }
         self.buf.clear();
         self.ready = None;
         self.explicit = false;
@@ -975,7 +979,10 @@ impl Repl {
             self.buf.clear();
             self.explicit = false;
             if !src.trim().is_empty() {
-                self.submit(&src, None);
+                // 履歴には `:{` と `:}` を付けて保存する。付けないと、呼び出したときに
+                // 行ごとに判定され、空行で区切られる。
+                self.remember(&explicit_entry(&src, true));
+                self.run(&src, None);
             }
         } else {
             self.buf.push(line.to_string());
@@ -1141,12 +1148,16 @@ impl Repl {
 
     // -- 送信 -------------------------------------------------------------
 
-    /// 完結した入力を送って結果を出す。
+    /// 完結した入力を履歴に追加し、送って結果を出す。
     fn submit(&mut self, src: &str, kind: Option<Kind>) {
         // 送れるかを確認する前に履歴に追加する。エンジンが異常終了しているときこそ、
         // ユーザーが入力を呼び出せる必要がある。
         self.remember(src);
+        self.run(src, kind);
+    }
 
+    /// 完結した入力を送って結果を出す。履歴には追加しない。
+    fn run(&mut self, src: &str, kind: Option<Kind>) {
         if only_comments(src) {
             // コメントだけの入力を送ると、Lean は unexpected end of input を返す。
             // ファイルに書いたコメントと同じく、何もしない。
@@ -1199,7 +1210,7 @@ impl Repl {
 
     /// 式として `#eval` に包んで送る。環境は進めない。
     fn submit_term(&mut self, src: &str) -> bool {
-        let mut is_do = src.trim_start().starts_with("do");
+        let mut is_do = starts_with_do(src);
         let mut head = "";
         let mut col: usize = 2;
         let Some(mut resp) = self.send_eval("", col, src) else {

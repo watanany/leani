@@ -299,16 +299,86 @@ pub fn completion_target(text: &str) -> Target {
 /// `:!` のあと (`text[from..]`) の補完。1 語目は PATH にあるコマンド、2 語目からは
 /// ファイルのパス。1 語目でも `/` を含んでいれば `./run.sh` のようなパスとして扱う。
 fn shell_target(text: &str, from: usize) -> Target {
-    let rest = &text[from..];
-    let (before, word) = match rest.rfind(' ') {
-        Some(i) => (&rest[..i], &rest[i + 1..]),
-        None => ("", rest),
-    };
+    let last = last_shell_word(&text[from..]);
     Target::Shell {
-        start: text.len() - word.len(),
-        word: word.to_string(),
-        command: before.trim().is_empty() && !word.contains('/'),
+        start: from + last.start,
+        command: !last.after_word && !last.word.contains('/'),
+        word: last.word,
+        quote: last.quote,
     }
+}
+
+/// shell のコマンドの最後の語を読んだ状態。
+#[derive(Default)]
+struct ShellWord {
+    /// 最後の語の先頭 (byte)。
+    start: usize,
+    /// 引用符とエスケープを外した、最後の語。
+    word: String,
+    /// 最後の語の前に、ほかの語があるか。
+    after_word: bool,
+    /// 最後の語を読んでいる途中か (空白のあとでないか)。
+    in_word: bool,
+    /// 閉じていない引用符。
+    quote: Option<char>,
+    /// 直前が `\` で、次の文字をそのまま読む。
+    escaped: bool,
+}
+
+/// shell と同じく、引用符の外の空白で語に分けて、最後の語を返す。`'...'` の中では
+/// すべての文字をそのまま読み、引用符の外では `\` の次の文字をそのまま読む。
+fn last_shell_word(s: &str) -> ShellWord {
+    s.char_indices().fold(ShellWord::default(), |w, (i, c)| {
+        let push = |w: ShellWord, kept: &str| ShellWord {
+            word: format!("{}{kept}{c}", w.word),
+            in_word: true,
+            escaped: false,
+            ..w
+        };
+        match (w.escaped, w.quote, c) {
+            // `"..."` の中の `\` は、`$` `` ` `` `"` `\` 改行の前でだけエスケープになる。
+            (true, Some('"'), c) if !"$`\"\\\n".contains(c) => push(w, "\\"),
+            (true, _, _) => push(w, ""),
+            (false, Some('\''), '\'') | (false, Some('"'), '"') => ShellWord { quote: None, ..w },
+            (false, Some('"') | None, '\\') => ShellWord {
+                escaped: true,
+                in_word: true,
+                ..w
+            },
+            (false, None, '\'' | '"') => ShellWord {
+                quote: Some(c),
+                in_word: true,
+                ..w
+            },
+            (false, None, c) if c.is_whitespace() => ShellWord {
+                start: i + c.len_utf8(),
+                word: String::new(),
+                after_word: w.after_word || w.in_word,
+                in_word: false,
+                ..w
+            },
+            _ => push(w, ""),
+        }
+    })
+}
+
+/// shell のコマンドに入れる補完の候補を、`quote` の中 (None なら引用符の外) で同じ文字に
+/// 読めるようにエスケープする。`'...'` の中では `\` が使えないので、そのまま返す。
+pub fn shell_escape(text: &str, quote: Option<char>) -> String {
+    let special: &str = match quote {
+        None => " \t\n\\'\"$`&;|()<>*?[]{}!",
+        Some('"') => "\\\"$`",
+        Some(_) => "",
+    };
+    text.chars()
+        .map(|c| {
+            if special.contains(c) {
+                format!("\\{c}")
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
 }
 
 /// words のうち prefix で始まるものを、順を変えずに返す。
@@ -1747,6 +1817,28 @@ pub fn not_evaluable_reason(blob: &str) -> Option<&'static str> {
 /// #eval のエラー文が、do の外に `(← e)` を書いたというエラーか。
 pub fn nested_action(blob: &str) -> bool {
     NESTED_ACTION.is_match(blob)
+}
+
+/// 入力が `do` のブロックで始まるか。`double` のように `do` で始まる名前は `do` ではない。
+pub fn starts_with_do(src: &str) -> bool {
+    match src.trim_start().strip_prefix("do") {
+        Some(rest) => !rest
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_alphanumeric() || "_'!?".contains(c)),
+        None => false,
+    }
+}
+
+/// `:{ ... :}` で入力したブロックを、履歴に保存する形にする。呼び出すと同じブロックに
+/// なるように `:{` と `:}` を付ける。`closed` でなければ (`:}` の前に捨てたとき)、`:{`
+/// だけを付けて、呼び出したあとに続きを入力できるようにする。中身が空なら空を返す。
+pub fn explicit_entry(src: &str, closed: bool) -> String {
+    match (src.trim().is_empty(), closed) {
+        (true, _) => String::new(),
+        (false, true) => format!(":{{\n{src}\n:}}"),
+        (false, false) => format!(":{{\n{src}"),
+    }
 }
 
 // ------------------------------------------------------------------ パス
