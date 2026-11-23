@@ -1463,6 +1463,34 @@ pub fn tactic_undo(proof: &Proof) -> Option<Proof> {
         })
 }
 
+/// 最後の n 個のタクティクを取り消す。n がタクティクの数より大きければ、すべて取り消す。
+/// 取り消せるタクティクが無ければ None。
+pub fn tactic_undo_n(proof: &Proof, n: usize) -> Option<Proof> {
+    if proof.stack.is_empty() {
+        None
+    } else {
+        std::iter::successors(Some(proof.clone()), tactic_undo)
+            .take(n.min(proof.stack.len()) + 1)
+            .last()
+    }
+}
+
+/// `:undo` の引数を、取り消す件数にする。引数が無ければ 1。数として読めなければ None。
+pub fn undo_count(arg: &str) -> Option<usize> {
+    match arg {
+        "" => Some(1),
+        _ => arg.parse().ok(),
+    }
+}
+
+/// エンジンに送ったソース `sent` が、元のソース `raw` より何行多いか。`:l` では
+/// import の行を前に足して送るので、エンジンが返す行番号からこの数を引くと、
+/// ファイルの中の行番号になる。
+pub fn added_lines(raw: &str, sent: &str) -> i64 {
+    let count = |s: &str| i64::try_from(s.lines().count()).unwrap_or(0);
+    count(sent) - count(raw)
+}
+
 /// エンジンに送るタクティク。REPL のタクティクモードはタクティクを 1 つしか読まないので、
 /// `( )` で囲み、`;` で並べたタクティクも 1 つのタクティクとして送る。括弧は別の行に
 /// 置く。同じ行に置くと、行コメントで終わるタクティクでは `)` がコメントの中に入る。

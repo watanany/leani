@@ -22,18 +22,21 @@ use std::time::Instant;
 
 use leani_core::abbrev::{abbrev_lookup, abbrev_table};
 use leani_core::pure::{
-    Style, abspath, balanced, block_continues, cache_usable, classify, classify_tac, complete_hits,
-    continues, ends_proof, errors, expand_home, full_names, grouped_tactic, has_error, head_line,
-    indent, indent_code, int, last_json, lean_str, lean_strs, list, loogle_text, messages,
-    meta_names, name_chunk, nested_action, not_evaluable_reason, only_comments, only_queries,
-    own_names, save_body, scope_of, sorries, splice_sorry, strip_imports, tactic_parse_error,
-    tactic_step, tactic_undo, text, try_this,
+    Style, abspath, added_lines, balanced, block_continues, cache_usable, classify, classify_tac,
+    complete_hits, continues, ends_proof, errors, expand_home, full_names, grouped_tactic,
+    has_error, head_line, indent, indent_code, int, last_json, lean_str, lean_strs, list,
+    loogle_text, messages, meta_names, name_chunk, nested_action, not_evaluable_reason,
+    only_comments, only_queries, own_names, save_body, scope_of, sorries, splice_sorry,
+    strip_imports, tactic_parse_error, tactic_step, tactic_undo, tactic_undo_n, text, try_this,
+    undo_count,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
 use leani_core::types::{Candidate, EngineFault, Json, Kind, Output, Proof, Scope, State};
 use leani_read::complete::candidates;
-use leani_read::config::{EnvConfig, config_envs, env_names, load_config, problem, resolve};
+use leani_read::config::{
+    EnvConfig, config_envs, env_names, has_env, load_config, problem, resolve,
+};
 use leani_read::places::{COMPLETE_CAP, Ctx};
 
 use crate::boot::prepare;
@@ -62,7 +65,7 @@ pub const HELP: &str = "\
   :prove [n]          n 番目の sorry の証明モードを始める
   :goals, :g          残っている sorry とゴールを表示する
   :save <file>        実行した宣言を .lean に書き出す (:l で読み込める)
-  :time               実行時間の表示を切り替える
+  :time [on|off]      実行時間の表示を切り替える / on か off にする
   :{ ... :}           複数行を明示的に囲む
   :! <cmd>            shell のコマンドを実行する
   :abbrev [s]         略記の一覧を表示する
@@ -1619,6 +1622,10 @@ impl Repl {
             return;
         };
 
+        if self.proof.is_some() {
+            // 何も言わずに捨てると、入力したタクティクが消えたことにユーザーが気付けない。
+            self.out.write(&self.style.yellow("途中の証明を捨てた"));
+        }
         let goal = text(sy, "goal").unwrap_or("").to_string();
         let state = int(sy, "proofState").unwrap_or(0);
         self.proof = Some(Proof::new(state, vec![goal.clone()], self.eng.generation()));
@@ -1632,7 +1639,7 @@ impl Repl {
     }
 
     /// 証明モード専用のコマンド。扱ったら true。
-    fn proof_meta(&mut self, cmd: &str) -> bool {
+    fn proof_meta(&mut self, cmd: &str, arg: &str) -> bool {
         let Some(proof) = self.proof.clone() else {
             return false;
         };
@@ -1643,7 +1650,7 @@ impl Repl {
                 let shown = if script.is_empty() { "(空)" } else { &script };
                 self.out.write(&indent_code(shown, "  "));
             }
-            "undo" => self.proof_undo(&proof),
+            "undo" => self.proof_undo(&proof, arg),
             "done" | "q" | "quit" => {
                 self.proof = None;
                 self.buf.clear();
@@ -1656,8 +1663,11 @@ impl Repl {
         true
     }
 
-    fn proof_undo(&mut self, proof: &Proof) {
-        let Some(back) = tactic_undo(proof) else {
+    fn proof_undo(&mut self, proof: &Proof, arg: &str) {
+        let Some(n) = self.undo_arg(arg) else {
+            return;
+        };
+        let Some(back) = tactic_undo_n(proof, n) else {
             self.out
                 .write(&self.style.dim("取り消せるタクティクが無い"));
             return;
@@ -1689,7 +1699,7 @@ impl Repl {
 
         // 証明モード専用のコマンドを先に確認する。該当しなければ通常のコマンドとして
         // 処理する (:t などは証明中でも使える)。
-        if self.proof_meta(cmd) {
+        if self.proof_meta(cmd, &arg) {
             return false;
         }
 
@@ -1704,12 +1714,7 @@ impl Repl {
             "goals" | "g" => self.show_pending(),
             "script" | "done" => self.out.write(&self.style.dim("証明モードではない")),
             "prove" => self.prove(&arg),
-            "time" => {
-                self.show_time = !self.show_time;
-                let state = if self.show_time { "on" } else { "off" };
-                self.out
-                    .write(&self.style.dim(&format!("実行時間の表示: {state}")));
-            }
+            "time" => self.cmd_time(&arg),
             "restart" => {
                 self.revive();
             }
@@ -1728,6 +1733,34 @@ impl Repl {
         }
         // :env で元の環境にも戻れなければ、環境が無いので続けない。
         self.lost.is_some()
+    }
+
+    /// 実行時間の表示を、引数が無ければ切り替え、on か off ならその設定にする。
+    fn cmd_time(&mut self, arg: &str) {
+        let on = match arg {
+            "" => !self.show_time,
+            "on" => true,
+            "off" => false,
+            _ => {
+                self.out
+                    .fail(&self.style.red(":time には on か off を付ける"));
+                return;
+            }
+        };
+        self.show_time = on;
+        let state = if on { "on" } else { "off" };
+        self.out
+            .write(&self.style.dim(&format!("実行時間の表示: {state}")));
+    }
+
+    /// `:undo` の引数を取り消す件数にする。引数が無ければ 1。数でなければ表示して None を返す。
+    fn undo_arg(&mut self, arg: &str) -> Option<usize> {
+        let n = undo_count(arg);
+        if n.is_none() {
+            self.out
+                .fail(&self.style.red(&format!(":undo には数が必要: {arg}")));
+        }
+        n
     }
 
     /// 略記の一覧を表示する。引数が記号ならその記号の略記、それ以外なら引数で始まる
@@ -1771,7 +1804,7 @@ impl Repl {
             Some(out) if !out.is_empty() => self.out.write(out.trim_end()),
             _ => self.out.fail(&self.style.red(&format!("不明: {arg}"))),
         }
-        let query = fill(DOC_QUERY, &[arg]);
+        let query = fill(DOC_QUERY, &[arg, arg]);
         let doc = self.guard(|eng| eng.query(&query)).flatten();
         if let Some(doc) = doc.as_deref().map(str::trim)
             && !doc.is_empty()
@@ -1788,7 +1821,9 @@ impl Repl {
         }
         let print = format!("#print {arg}");
         if let Some(resp) = self.guard(|eng| eng.send_cmd(&print, false)) {
-            render(self.out.as_mut(), self.style, &resp, arg, 0, 0);
+            // エンジンが返す桁は `#print ` を含むので、その分を引いて入力した名前に合わせる。
+            let shift = i64::try_from("#print ".len()).unwrap_or(0);
+            render(self.out.as_mut(), self.style, &resp, arg, 0, shift);
         }
     }
 
@@ -1832,11 +1867,19 @@ impl Repl {
             self.show_env();
             return;
         }
-        let found = load_config(&self.ctx.config)
-            .and_then(|conf| resolve(&self.ctx, Some(arg), None, &[], &conf));
-        let target = match found {
+        let conf = match load_config(&self.ctx.config) {
+            Ok(conf) => conf,
+            Err(e) => {
+                self.out.fail(&self.style.red(&e.to_string()));
+                return;
+            }
+        };
+        // 設定に無い名前のときだけ、今の環境の名前と比べる。ほかのエラー (書けないキーや
+        // 値の型の間違い) を「すでに」で隠さない。
+        let listed = has_env(&conf, arg);
+        let target = match resolve(&self.ctx, Some(arg), None, &[], &conf) {
             Ok(target) => target,
-            Err(_) if arg == self.eng.cfg().name => {
+            Err(_) if !listed && arg == self.eng.cfg().name => {
                 // -p から推測した環境のように、設定に無い環境で起動したとき。
                 self.out.write(&self.style.dim(&format!("すでに {arg}")));
                 return;
@@ -1925,6 +1968,7 @@ impl Repl {
                     self.keep_failed(dead);
                     self.lose_engine(None, hook);
                     self.eng.carry(log);
+                    self.show_time = keep;
                     return;
                 }
                 Next::Lose((e, dead)) => {
@@ -1993,7 +2037,11 @@ impl Repl {
 
     /// 直前の n 件の宣言を取り消す。
     fn cmd_undo(&mut self, arg: &str) {
-        for _ in 0..arg.parse::<usize>().unwrap_or(1) {
+        let Some(n) = self.undo_arg(arg) else {
+            return;
+        };
+        // 宣言の数より多くまわしても、取り消すものは無い。
+        for _ in 0..n.min(self.eng.log().len()) {
             self.eng.pop_decl();
         }
         self.clear_pending();
@@ -2061,7 +2109,8 @@ impl Repl {
         }
 
         let path = expand_home(path, &self.ctx.home);
-        if !Path::new(&path).is_file() {
+        // ディレクトリのように読めないものは、下の read_to_string が理由を表示する。
+        if !Path::new(&path).exists() {
             self.out
                 .fail(&self.style.red(&format!("ファイルが無い: {path}")));
             return;
@@ -2085,7 +2134,10 @@ impl Repl {
             return;
         };
 
-        render(self.out.as_mut(), self.style, &out.resp, &out.src, 0, 0);
+        // エンジンに送ったソースには import の行を足してある。エラーの行番号を
+        // ファイルの中の行番号に合わせる。
+        let shift = added_lines(&src, &out.src);
+        render(self.out.as_mut(), self.style, &out.resp, &src, shift, 0);
         if let Some(note) = &out.note {
             self.out.write(&self.style.yellow(note));
         }

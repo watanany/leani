@@ -179,6 +179,13 @@ pub fn known_keys(
     }
 }
 
+/// 設定の `env` に `name` の環境が書いてあるか。`env` が表でなければ false。
+pub fn has_env(conf: &Table, name: &str) -> bool {
+    conf.get("env")
+        .and_then(Value::as_table)
+        .is_some_and(|envs| envs.contains_key(name))
+}
+
 /// 設定に書いてある環境の名前を、名前の順に返す (`:env` の切り替え先の一覧)。
 pub fn env_names(conf: &Table, config: &str) -> Result<Vec<String>, ConfigError> {
     as_table(conf.get("env"), "env", config).map(|t| t.keys().cloned().collect())

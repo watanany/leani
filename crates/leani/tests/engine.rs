@@ -968,6 +968,32 @@ mod ファイルの読み書き {
         assert!(repl.feed(&["before"]).contains('5'));
     }
 
+    /// ja: ディレクトリを :l で読み込むと、ファイルが無いとは表示せず、読めないと表示する
+    #[story("B4")]
+    #[test]
+    fn ディレクトリを_l_で読み込むと_ファイルが無いとは表示せず_読めないと表示する() {
+        let mut repl = Driver::new();
+        let dir = repl.tmp().display().to_string();
+        let out = repl.feed(&[&format!(":l {dir}")]);
+        assert!(out.contains(&format!("読めない: {dir}")), "{out}");
+        assert!(!out.contains("ファイルが無い"), "{out}");
+    }
+
+    /// ja: エラーのあるファイルを :l で読み込むと、エラーの位置をファイルの中の行番号で表示する
+    #[story("B4")]
+    #[test]
+    fn エラーのあるファイルを_l_で読み込むと_エラーの位置をファイルの中の行番号で表示する() {
+        // エンジンには import の行を前に付けて送るので、エンジンが返す行番号はその分だけ大きい。
+        let mut repl = Driver::new();
+        let path = file(
+            &repl,
+            "third.lean",
+            "def first := 1\n\ndef third : Nat := \"oops\"\n",
+        );
+        let out = repl.feed(&[&format!(":l {path}")]);
+        assert!(out.contains("3:20  def third"), "{out}");
+    }
+
     /// ja: 読む権限の無いファイルを :l で読み込むと、読めないと表示する
     #[story("B4")]
     #[test]
@@ -1103,6 +1129,17 @@ mod 実行時間 {
         assert!(repl.feed(&[":time"]).contains("off"));
         assert!(!repl.feed(&["1 + 1"]).contains("s)"));
     }
+
+    /// ja: :time に on か off を付けて実行すると、今の設定にかかわらず、実行時間の表示をその設定にする
+    #[story("A3")]
+    #[test]
+    fn time_に_on_か_off_を付けて実行すると_今の設定にかかわらず_実行時間の表示をその設定にする() {
+        let mut repl = Driver::new();
+        repl.feed(&[":time on", ":time on"]);
+        assert!(repl.repl.show_time());
+        repl.feed(&[":time off", ":time off"]);
+        assert!(!repl.repl.show_time());
+    }
 }
 
 mod 型と_docstring {
@@ -1126,6 +1163,19 @@ mod 型と_docstring {
         let mut repl = Driver::new();
         let out = repl.feed(&[":i Nat.nosuchThing"]);
         assert!(out.contains("不明: Nat.nosuchThing"), "{out}");
+    }
+
+    /// ja: open で開いた名前空間の名前を :i に短く渡すと、その名前の docstring を表示する
+    #[story("D2")]
+    #[test]
+    fn open_で開いた名前空間の名前を_i_に短く渡すと_その名前の_docstring_を表示する() {
+        let mut repl = Driver::new();
+        repl.feed(&[
+            "/-- 開いた名前空間の定数 -/\ndef Opened.shortName := 1",
+            "open Opened",
+        ]);
+        let out = repl.feed(&[":i shortName"]);
+        assert!(out.contains("開いた名前空間の定数"), "{out}");
     }
 }
 
@@ -1158,6 +1208,16 @@ mod 型と定義の表示 {
     fn 名前を渡さずに_p_を実行すると_名前が必要だと表示する() {
         let mut repl = Driver::new();
         assert!(repl.feed(&[":p"]).contains(":p には名前が必要"));
+    }
+
+    /// ja: :p に無い名前を渡すと、エラーの位置を、渡した名前の 1 文字目として表示する
+    #[story("D3")]
+    #[test]
+    fn p_に無い名前を渡すと_エラーの位置を_渡した名前の_1_文字目として表示する() {
+        // エンジンには `#print ` を前に付けて送るので、エンジンが返す桁はその分だけ大きい。
+        let mut repl = Driver::new();
+        let out = repl.feed(&[":p noSuchName"]);
+        assert!(out.contains("1:1  noSuchName"), "{out}");
     }
 }
 
@@ -1841,6 +1901,17 @@ mod 宣言の取り消し {
         assert!(repl.feed(&["u1"]).contains('1'));
     }
 
+    /// ja: 宣言の数より大きい n で :undo n を実行すると、すべての宣言を取り消す
+    #[story("F2")]
+    #[test]
+    fn 宣言の数より大きい_n_で_undo_n_を実行すると_すべての宣言を取り消す() {
+        // n 回まわすと、n が大きいときに終わらない。
+        let mut repl = Driver::new();
+        repl.feed(&["def u1 := 1"]);
+        repl.feed(&[&format!(":undo {}", usize::MAX)]);
+        assert!(repl.declarations().is_empty());
+    }
+
     /// ja: #eval を実行してから :undo を実行すると、#eval の前の宣言を取り消す
     #[story("F2")]
     #[test]
@@ -2314,16 +2385,27 @@ mod 引数の受け取り {
     //! ja: 引数の受け取り
     use super::*;
 
-    /// ja: 数として読めない引数で :undo を実行すると、宣言を 1 件取り消す
+    /// ja: 数として読めない引数で :undo を実行すると、数が必要だと表示して宣言を取り消さない
     #[story("F2")]
     #[test]
-    fn 数として読めない引数で_undo_を実行すると_宣言を_1_件取り消す() {
+    fn 数として読めない引数で_undo_を実行すると_数が必要だと表示して宣言を取り消さない() {
         // 上付きの ²。Unicode では数字の文字だが、数としては読めない。
         let mut repl = Driver::new();
         repl.feed(&["def a := 1"]);
         repl.feed(&["def b := 2"]);
         let out = repl.feed(&[":undo ²"]);
-        assert_eq!(repl.declarations().len(), 1, "{out}");
+        assert!(out.contains(":undo には数が必要"), "{out}");
+        assert_eq!(repl.declarations().len(), 2, "{out}");
+    }
+
+    /// ja: :time に on と off のほかの引数を付けて実行すると、使える引数を表示して設定を変えない
+    #[story("A3", "H1")]
+    #[test]
+    fn time_に_on_と_off_のほかの引数を付けて実行すると_使える引数を表示して設定を変えない() {
+        let mut repl = Driver::new();
+        let out = repl.feed(&[":time yes"]);
+        assert!(out.contains(":time には on か off"), "{out}");
+        assert!(!repl.repl.show_time());
     }
 }
 
@@ -2510,6 +2592,40 @@ mod 証明モード {
         );
         assert!(!repl.feed(&[":script"]).contains("constructor"));
         assert!(repl.feed(&[":undo"]).contains("取り消せるタクティクが無い"));
+    }
+
+    /// ja: 証明モードで :undo n を実行すると、最後の n 個のタクティクを取り消す
+    #[story("E1")]
+    #[test]
+    fn 証明モードで_undo_n_を実行すると_最後の_n_個のタクティクを取り消す() {
+        let mut repl = Driver::new();
+        repl.feed(&[
+            "theorem tu : 1 = 1 ∧ 2 = 2 := by sorry",
+            ":prove",
+            "constructor",
+            "rfl",
+            ":undo 2",
+        ]);
+        assert!(
+            repl.feed(&[":goals"]).contains('∧'),
+            "constructor の前に戻っていない"
+        );
+        assert!(repl.feed(&[":script"]).contains("(空)"));
+    }
+
+    /// ja: 証明モードで :prove を実行すると、途中の証明を捨てたと表示して、新しい証明を始める
+    #[story("E1")]
+    #[test]
+    fn 証明モードで_prove_を実行すると_途中の証明を捨てたと表示して_新しい証明を始める() {
+        let mut repl = Driver::new();
+        repl.feed(&[
+            "theorem tp : 1 = 1 ∧ 2 = 2 := by sorry",
+            ":prove",
+            "constructor",
+        ]);
+        let out = repl.feed(&[":prove"]);
+        assert!(out.contains("途中の証明を捨てた"), "{out}");
+        assert!(out.contains('∧'), "{out}");
     }
 
     /// ja: タクティクの直後にインデントした行を入力すると、前のタクティクと合わせて 1 つのタクティクとして実行し直す
@@ -3448,6 +3564,35 @@ mod 環境の切り替え {
         repl.close();
     }
 
+    /// ja: 設定ファイルが TOML として読めないときに今の環境の名前で :env を実行すると、設定ファイルを読めないと表示する
+    #[story("G5")]
+    #[test]
+    fn 設定ファイルが_toml_として読めないときに今の環境の名前で_env_を実行すると_設定ファイルを読めないと表示する()
+     {
+        let sb = sandbox();
+        let table = load_config(&sb.ctx.config).expect("config");
+        let mut cfg = resolve(&sb.ctx, Some("core"), None, &[], &table).expect("resolve");
+        cfg.name = "myproj".to_string();
+        let out = Sink::default();
+        let mut repl = Repl::new(
+            &sb.ctx,
+            cfg,
+            None,
+            Box::new(out.clone()),
+            Box::new(FakeSearch::default()),
+        )
+        .expect("起動できない");
+        let shown = || std::mem::take(&mut *out.0.lock().expect("sink"));
+        shown();
+        std::fs::write(&sb.ctx.config, "default = \n").expect("write config");
+
+        repl.feed(":env myproj");
+        let got = shown();
+        assert!(got.contains("設定ファイルを読めない"), "{got}");
+        assert!(!got.contains("すでに"), "{got}");
+        repl.close();
+    }
+
     /// ja: :time と :l のあとで :env で切り替えると、:time の設定と読み込んだファイルの宣言を残す
     #[story("G1", "G5")]
     #[test]
@@ -3644,6 +3789,31 @@ mod 切り替えに失敗したとき {
         repl.unhook();
         assert!(repl.feed(&[":restart"]).contains("1 件を再実行"));
         assert!(repl.feed(&["typedHere"]).contains("42"));
+    }
+
+    /// ja: :time のあとで元の環境に戻る起動を Ctrl-C で中断すると、:time の設定を残す
+    #[story("A3", "G5")]
+    #[test]
+    fn time_のあとで元の環境に戻る起動を_ctrl_c_で中断すると_time_の設定を残す() {
+        let mut repl = Driver::new();
+        repl.feed(&[":time"]);
+        let mut boots = 0;
+        repl.hook(move |stage| match stage {
+            Stage::Before(obj) if fresh(obj) => {
+                boots += 1;
+                match boots {
+                    1 => Hooked::Kill,
+                    _ => Hooked::Interrupt,
+                }
+            }
+            _ => Hooked::Pass,
+        });
+        let out = repl.feed_with("env", |r| {
+            assert!(!r.feed(":env wide"), "ループを抜けた");
+        });
+
+        assert!(out.contains("中断した"), "{out}");
+        assert!(repl.repl.show_time(), ":time の設定が消えた");
     }
 
     /// ja: :l のあとで元の環境に戻る起動を Ctrl-C で中断すると、:restart でそのファイルを読み込み直す

@@ -68,9 +68,13 @@ pub const SCOPE_QUERY: &str = r#"#eval show Lean.CoreM Unit from do
   let out := Lean.Json.mkObj [("open", .arr opens), ("alias", .arr aliases)]
   IO.println out.compress"#;
 
+/// 名前の docstring。`:i` に `open` で開いた名前空間の短い名前を渡すことがあるので、
+/// 今の名前空間と `open` から名前を解決してから探す。解決できなければ、渡した名前のまま探す。
+/// `%s` には同じ名前を 2 回入れる。
 pub const DOC_QUERY: &str = r#"open Lean in
 #eval show CoreM Unit from do
-  match ← findDocString? (← getEnv) `%s with
+  let name ← try resolveGlobalConstNoOverloadCore `%s catch _ => pure `%s
+  match ← findDocString? (← getEnv) name with
   | some d => IO.println d
   | none => pure ()"#;
 
