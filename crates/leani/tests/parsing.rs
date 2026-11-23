@@ -1424,6 +1424,13 @@ mod 起動を中止する理由 {
         ctx_with(&[("PATH", &tools_path(dir, &["elan", "lake", "git"]))], "/")
     }
 
+    /// lean-toolchain と lakefile.toml を置いた Lake プロジェクト。
+    fn project(dir: &Path, tc: &str) -> String {
+        let proj = toolchain_dir(dir, "proj", tc);
+        std::fs::write(format!("{proj}/lakefile.toml"), "name = \"proj\"\n").expect("write");
+        proj
+    }
+
     fn make(ctx: &Ctx, project: Option<&str>, engine: Option<&str>) -> EnvConfig {
         EnvConfig::make(ctx, "t", project, &[], None, engine)
     }
@@ -1435,7 +1442,7 @@ mod 起動を中止する理由 {
      {
         let dir = tmp();
         let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
-        let proj = toolchain_dir(dir.path(), "proj", "leanprover/lean4:v4.34.0");
+        let proj = project(dir.path(), "leanprover/lean4:v4.34.0");
         let ctx = ctx(dir.path());
         let why = config::problem(&ctx, &make(&ctx, Some(&proj), Some(&eng))).unwrap_or_default();
         assert!(why.contains("バージョンがプロジェクトと違う"), "{why}");
@@ -1448,7 +1455,7 @@ mod 起動を中止する理由 {
     fn エンジンとプロジェクトの_toolchain_が書き方だけ違うなら_理由を返さない() {
         let dir = tmp();
         let eng = built_engine(dir.path(), "leanprover/lean4:v4.34.0");
-        let proj = toolchain_dir(dir.path(), "proj", "v4.34.0");
+        let proj = project(dir.path(), "v4.34.0");
         let ctx = ctx(dir.path());
         let got = config::problem(&ctx, &make(&ctx, Some(&proj), Some(&eng)));
         assert_eq!(got, None);
@@ -1464,6 +1471,35 @@ mod 起動を中止する理由 {
         let ctx = ctx(dir.path());
         let why = config::problem(&ctx, &make(&ctx, Some(&no), Some(&eng))).unwrap_or_default();
         assert!(why.contains("Lake プロジェクトが無い"), "{why}");
+    }
+
+    /// ja: プロジェクトのディレクトリに lakefile が無ければ、lakefile が無いという理由を返す
+    #[story("G4")]
+    #[test]
+    fn プロジェクトのディレクトリに_lakefile_が無ければ_lakefile_が無いという理由を返す() {
+        let dir = tmp();
+        let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
+        let src = path_str(&dir.path().join("src"));
+        std::fs::create_dir(&src).expect("mkdir");
+        let ctx = ctx(dir.path());
+        let why = config::problem(&ctx, &make(&ctx, Some(&src), Some(&eng))).unwrap_or_default();
+        assert!(why.contains("lakefile が無い"), "{why}");
+    }
+
+    /// ja: Lake プロジェクトの中のディレクトリをプロジェクトにすると、lakefile が無いことと、lakefile のある親ディレクトリを理由として返す
+    #[story("G4")]
+    #[test]
+    fn lake_プロジェクトの中のディレクトリをプロジェクトにすると_lakefile_が無いことと_lakefile_のある親ディレクトリを理由として返す()
+     {
+        let dir = tmp();
+        let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
+        let proj = project(dir.path(), "leanprover/lean4:v4.33.0");
+        let sub = format!("{proj}/sub");
+        std::fs::create_dir(&sub).expect("mkdir");
+        let ctx = ctx(dir.path());
+        let why = config::problem(&ctx, &make(&ctx, Some(&sub), Some(&eng))).unwrap_or_default();
+        assert!(why.contains("lakefile が無い"), "{why}");
+        assert!(why.contains(&format!("親ディレクトリ: {proj}")), "{why}");
     }
 
     /// ja: 指定したエンジンが無いか未ビルドなら、無いか未ビルドだという理由を返す
@@ -1503,7 +1539,7 @@ mod 起動を中止する理由 {
     fn エンジン_プロジェクト_コマンドがそろっていれば_理由を返さない() {
         let dir = tmp();
         let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
-        let proj = toolchain_dir(dir.path(), "proj", "leanprover/lean4:v4.33.0");
+        let proj = project(dir.path(), "leanprover/lean4:v4.33.0");
         let ctx = ctx(dir.path());
         assert_eq!(
             config::problem(&ctx, &make(&ctx, Some(&proj), Some(&eng))),

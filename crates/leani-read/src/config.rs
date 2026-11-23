@@ -289,11 +289,22 @@ pub fn problem(ctx: &Ctx, cfg: &EnvConfig) -> Option<String> {
         .or_else(|| version_problem(cfg))
 }
 
+/// プロジェクトのディレクトリが無いか、lakefile が無ければ、その理由。
+///
+/// lakefile の無いディレクトリで起動すると、プロジェクトを読まずに Lean 本体だけで
+/// 起動してしまう。カレントディレクトリから推測するとき (`lake_root`) と違い、指定した
+/// ディレクトリから親をさかのぼらない。`project = "~/src"` のような書き間違いを
+/// 別のプロジェクトで起動して隠さないため。lakefile のある親があれば、理由に添える。
 fn project_problem(cfg: &EnvConfig) -> Option<String> {
-    cfg.project
-        .as_deref()
-        .filter(|p| !Path::new(p).is_dir())
-        .map(|p| format!("Lake プロジェクトが無い: {p}"))
+    let p = cfg.project.as_deref()?;
+    match (Path::new(p).is_dir(), lake_root(p)) {
+        (false, _) => Some(format!("Lake プロジェクトが無い: {p}")),
+        (true, Some(root)) if root == p => None,
+        (true, Some(root)) => Some(format!(
+            "lakefile が無い: {p}\n  lakefile のある親ディレクトリ: {root}"
+        )),
+        (true, None) => Some(format!("lakefile が無い: {p}")),
+    }
 }
 
 fn tool_problem(ctx: &Ctx, cfg: &EnvConfig) -> Option<String> {
@@ -408,7 +419,7 @@ pub fn guess_env(
     imports: &[String],
     engine: Option<&str>,
 ) -> EnvConfig {
-    // -p は絶対パスにしてから lakefile を探し、名前を決める。`../proj/` や `.`、
+    // -p は絶対パスにしてから名前を決める。lakefile があるかは `problem` が確かめる。`../proj/` や `.`、
     // `~/proj` のままでは名前が空や `.` になる。-p "" は `abspath` が None を返すので、
     // カレントディレクトリを探さず、Lake プロジェクトの外として扱う。
     let root = match project {
