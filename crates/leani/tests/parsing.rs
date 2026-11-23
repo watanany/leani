@@ -4001,6 +4001,45 @@ mod 起動 {
         assert!(got.err.contains("エンジンが起動しなかった"), "{}", got.err);
     }
 
+    /// ja: ELAN_TOOLCHAIN と LEAN_PATH を設定したシェルからプロジェクトの環境で leani を実行すると、2 つの環境変数を外して lake env を実行する
+    #[story("G6")]
+    #[test]
+    fn elan_toolchain_と_lean_path_を設定したシェルからプロジェクトの環境で_leani_を実行すると_2_つの環境変数を外して_lake_env_を実行する()
+     {
+        // 別のプロジェクトの lake env の中から起動したとき。ELAN_TOOLCHAIN が残ると、
+        // lake がプロジェクトの lean-toolchain と違う版で動き、その結果をキャッシュする。
+        let dir = tmp();
+        let tc = "leanprover/lean4:v1";
+        let eng = built_engine(dir.path(), tc);
+        let proj = dir.path().join("proj");
+        fs::create_dir(&proj).expect("mkdir");
+        fs::write(proj.join("lean-toolchain"), format!("{tc}\n")).expect("write");
+        fs::write(proj.join("lakefile.toml"), "name = \"proj\"\n").expect("write");
+        config(
+            dir.path(),
+            &format!(
+                "default = \"t\"\n[env.t]\nimports = []\nengine = \"{eng}\"\nproject = \"{}\"\n",
+                path_str(&proj)
+            ),
+        );
+        let seen = dir.path().join("seen");
+        let lake = format!(
+            "printf '%s|%s\\n' \"${{ELAN_TOOLCHAIN-}}\" \"${{LEAN_PATH-}}\" >> {}; printf 'LEAN_PATH=/a\\n'",
+            seen.display()
+        );
+        let path = fake_tools(dir.path(), &[("elan", "exit 1"), ("lake", &lake)]);
+
+        let vars = [
+            ("PATH", path.as_str()),
+            ("ELAN_TOOLCHAIN", "leanprover/lean4:v2"),
+            ("LEAN_PATH", "/other"),
+        ];
+        let got = run(&mut isolated(dir.path(), &vars), "");
+
+        let seen = fs::read_to_string(&seen).unwrap_or_default();
+        assert_eq!(seen, "|\n", "{}", got.err);
+    }
+
     /// ja: 設定ファイルを読めないか起動できない理由があれば、起動せずに理由を表示して exit 1 で終わる
     #[story("G4")]
     #[test]

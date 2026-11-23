@@ -64,6 +64,13 @@ struct Finished {
 /// ためて返し、そうでなければ画面にそのまま出す。`timeout` のあいだに終わらないか、
 /// 待っているあいだに Ctrl-C が押されたら、子プロセスをグループごと止めて `Stopped` を
 /// 返す。git が認証を求めて止まらないように `GIT_TERMINAL_PROMPT=0` を渡す。
+///
+/// 起動したシェルの `ELAN_TOOLCHAIN` と `LEAN_PATH` は渡さない。別のプロジェクトの
+/// `lake env` の中から起動すると、どちらもそのプロジェクトの値になっている。
+/// `ELAN_TOOLCHAIN` が残ると、lake と lean はプロジェクトの lean-toolchain ではなく
+/// その版で動く。`LEAN_PATH` が残ると、lake env が返す LEAN_PATH に別のプロジェクトの
+/// 場所が入る。lake env の結果はキャッシュするので、そのシェルを出たあとも、間違った
+/// 環境で起動し続ける。
 fn run(
     ctx: &Ctx,
     tool: &str,
@@ -81,7 +88,9 @@ fn run(
     let mut cmd = Command::new(exe);
     cmd.args(args)
         .env("PATH", &ctx.path)
-        .env("GIT_TERMINAL_PROMPT", "0");
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env_remove("ELAN_TOOLCHAIN")
+        .env_remove("LEAN_PATH");
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }

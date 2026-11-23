@@ -9,7 +9,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 526 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 527 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -737,6 +737,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - import を指定すれば、lean_lib の代わりにそれを使う (parsing / Lake プロジェクトの判定)
 - -i と --import を繰り返すと、すべての import を順に返す (parsing / 起動オプション)
 - 値の無い -e、-i、-p には、オプションの名前を含むエラーを返す (parsing / 起動オプション)
+- ELAN_TOOLCHAIN と LEAN_PATH を設定したシェルからプロジェクトの環境で leani を実行すると、2 つの環境変数を外して lake env を実行する (parsing / 起動)
 
 ### G7 どの環境、Lean のバージョン、設定ファイルで動いているかを確かめたい
 
