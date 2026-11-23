@@ -298,6 +298,15 @@ mod pager {
     //! ja: pager
     use super::*;
 
+    /// ja: pager のコマンドが失敗したときに :abbrev を実行すると、一覧をそのまま表示する
+    #[story("C7")]
+    #[test]
+    fn pager_のコマンドが失敗したときに_abbrev_を実行すると_一覧をそのまま表示する() {
+        let mut term = Terminal::with(&[("MANPAGER", "false")], true);
+        let out = term.line(":abbrev");
+        assert!(out.contains("α"), "{out}");
+    }
+
     /// ja: pager のコマンドが無いときに :abbrev を実行すると、一覧をそのまま表示する
     #[story("C7")]
     #[test]

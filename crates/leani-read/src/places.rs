@@ -98,10 +98,12 @@ impl Ctx {
     /// 見なす。LEANI_NO_SETUP と FORCE_COLOR だけは、空文字列なら設定していないと見なす。
     pub fn new(var: impl Fn(&str) -> Option<String>, cwd: &str, tty: bool) -> Ctx {
         let home = var("HOME").unwrap_or_default();
-        let config_home = var("XDG_CONFIG_HOME").unwrap_or_else(|| format!("{home}/.config"));
-        let state = var("XDG_STATE_HOME").unwrap_or_else(|| format!("{home}/.local/state"));
+        // XDG_CONFIG_HOME、XDG_STATE_HOME、MANPAGER、PAGER は、空なら設定していないものとして扱う。
+        let given = |k: &str| var(k).filter(|v| !v.is_empty());
+        let config_home = given("XDG_CONFIG_HOME").unwrap_or_else(|| format!("{home}/.config"));
+        let state = given("XDG_STATE_HOME").unwrap_or_else(|| format!("{home}/.local/state"));
         let state = format!("{state}/leani");
-        let set = |k: &str| var(k).is_some_and(|v| !v.is_empty());
+        let set = |k: &str| given(k).is_some();
         Ctx {
             cwd: cwd.to_string(),
             path: var("PATH").unwrap_or_else(|| "/bin:/usr/bin".to_string()),
@@ -116,12 +118,13 @@ impl Ctx {
             no_setup: set("LEANI_NO_SETUP"),
             setup_timeout: SETUP_TIMEOUT,
             loogle: var("LEANI_LOOGLE").unwrap_or_else(|| LOOGLE.to_string()),
-            pager: var("MANPAGER")
-                .or_else(|| var("PAGER"))
+            pager: given("MANPAGER")
+                .or_else(|| given("PAGER"))
                 .unwrap_or_else(|| "less".to_string()),
             tty,
             stdin_tty: tty,
-            color: tty || set("FORCE_COLOR"),
+            // FORCE_COLOR を NO_COLOR より優先する (https://no-color.org)。
+            color: set("FORCE_COLOR") || (tty && !set("NO_COLOR")),
             interrupted: Arc::new(AtomicBool::new(false)),
             groups: Arc::new(Mutex::new(BTreeSet::new())),
             home,

@@ -91,7 +91,8 @@ impl Output for Console {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = writeln!(stdin, "{text}");
         }
-        if child.wait().is_ok_and(|s| s.code() == Some(127)) {
+        // pager が見つからないか失敗したら、一覧を読めないままにせず、そのまま表示する。
+        if !child.wait().is_ok_and(|s| s.success()) {
             self.write(text);
         }
     }

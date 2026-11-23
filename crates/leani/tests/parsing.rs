@@ -1163,6 +1163,49 @@ fn hang_after(mark: &Path) -> String {
     format!(": > {}; sleep 30", path_str(mark))
 }
 
+mod 環境変数から作る_ctx {
+    //! ja: 環境変数から作る Ctx
+    use super::*;
+
+    fn ctx_tty(vars: &[(&str, &str)]) -> Ctx {
+        let var = |k: &str| {
+            vars.iter()
+                .find(|(n, _)| *n == k)
+                .map(|(_, v)| v.to_string())
+        };
+        Ctx::new(var, "/", true)
+    }
+
+    /// ja: 端末で NO_COLOR が空でなければ色を付けず、FORCE_COLOR もあれば色を付ける
+    #[story("G7")]
+    #[test]
+    fn 端末で_no_color_が空でなければ色を付けず_force_color_もあれば色を付ける() {
+        assert!(ctx_tty(&[]).color);
+        assert!(ctx_tty(&[("NO_COLOR", "")]).color);
+        assert!(!ctx_tty(&[("NO_COLOR", "1")]).color);
+        assert!(ctx_tty(&[("NO_COLOR", "1"), ("FORCE_COLOR", "1")]).color);
+    }
+
+    /// ja: 空の XDG_CONFIG_HOME と XDG_STATE_HOME には、HOME の下の既定の場所を使う
+    #[story("G7")]
+    #[test]
+    fn 空の_xdg_config_home_と_xdg_state_home_には_home_の下の既定の場所を使う() {
+        let ctx = ctx_with(&[("XDG_CONFIG_HOME", ""), ("XDG_STATE_HOME", "")], "/");
+        assert_eq!(ctx.config, "/home/.config/leani/config.toml");
+        assert_eq!(ctx.state, "/home/.local/state/leani");
+    }
+
+    /// ja: 空の MANPAGER は飛ばして PAGER を使い、PAGER も空なら less を使う
+    #[story("C7")]
+    #[test]
+    fn 空の_manpager_は飛ばして_pager_を使い_pager_も空なら_less_を使う() {
+        let ctx = ctx_with(&[("MANPAGER", ""), ("PAGER", "more")], "/");
+        assert_eq!(ctx.pager, "more");
+        let ctx = ctx_with(&[("MANPAGER", ""), ("PAGER", "")], "/");
+        assert_eq!(ctx.pager, "less");
+    }
+}
+
 mod 設定の値の型 {
     //! ja: 設定の値の型
     //!
@@ -1291,6 +1334,49 @@ engine = "/m/engine"
     ) -> EnvConfig {
         let imports = imports.iter().map(|m| m.to_string()).collect::<Vec<_>>();
         config::resolve(ctx, name, project, &imports, &table(CFG)).expect("resolve")
+    }
+
+    /// ja: 設定ファイルに相対パスで書いた project と engine は、設定ファイルのあるディレクトリから解決する
+    #[story("G5")]
+    #[test]
+    fn 設定ファイルに相対パスで書いた_project_と_engine_は_設定ファイルのあるディレクトリから解決する()
+     {
+        let ctx = ctx_with(&[("LEANI_CONFIG", "/conf/leani/config.toml")], "/work");
+        let cfg =
+            table("engine = \"eng\"\n[env.m]\nproject = \"proj\"\n[env.n]\nengine = \"../own\"\n");
+        let m = config::resolve(&ctx, Some("m"), None, &[], &cfg).expect("resolve");
+        assert_eq!(
+            (m.project.as_deref(), m.engine.as_deref()),
+            (Some("/conf/leani/proj"), Some("/conf/leani/eng"))
+        );
+        let n = config::resolve(&ctx, Some("n"), None, &[], &cfg).expect("resolve");
+        assert_eq!(n.engine.as_deref(), Some("/conf/own"));
+    }
+
+    /// ja: -p に相対パスを指定したら、カレントディレクトリから解決する
+    #[story("G5")]
+    #[test]
+    fn p_に相対パスを指定したら_カレントディレクトリから解決する() {
+        let ctx = ctx_with(&[("LEANI_CONFIG", "/conf/leani/config.toml")], "/work");
+        let got =
+            config::resolve(&ctx, Some("m"), Some("proj"), &[], &table(CFG)).expect("resolve");
+        assert_eq!(got.project.as_deref(), Some("/work/proj"));
+    }
+
+    /// ja: 空の project を指定したら、default を使わずにプロジェクトの無い環境を選ぶ
+    #[story("G5")]
+    #[test]
+    fn 空の_project_を指定したら_default_を使わずにプロジェクトの無い環境を選ぶ() {
+        let got = resolve(&ctx_at("/"), None, Some(""), &[]);
+        assert_eq!((got.name.as_str(), got.project), ("plain", None));
+    }
+
+    /// ja: 名前と空の project を指定したら、設定の project を使わずにプロジェクトの無い環境を返す
+    #[story("G5")]
+    #[test]
+    fn 名前と空の_project_を指定したら_設定の_project_を使わずにプロジェクトの無い環境を返す() {
+        let got = resolve(&ctx_at("/"), Some("m"), Some(""), &[]);
+        assert_eq!((got.name.as_str(), got.project), ("m", None));
     }
 
     /// ja: 環境の名前を指定したら、default ではなくその環境を選ぶ
@@ -1506,6 +1592,25 @@ mod 起動を中止する理由 {
         let ctx = ctx(dir.path());
         let got = config::problem(&ctx, &make(&ctx, Some(&proj), Some(&eng)));
         assert_eq!(got, None);
+    }
+
+    /// ja: プロジェクトかエンジンの toolchain が stable のようなチャンネルなら、理由を返さない
+    #[story("G4")]
+    #[test]
+    fn プロジェクトかエンジンの_toolchain_が_stable_のようなチャンネルなら_理由を返さない() {
+        // チャンネルが指すバージョンは elan に聞かないと分からない。文字列で比べると、
+        // 同じバージョンでも違うと判定して起動を中止する。
+        for (proj_tc, eng_tc) in [
+            ("leanprover/lean4:stable", "leanprover/lean4:v4.33.0"),
+            ("leanprover/lean4:v4.33.0", "stable"),
+        ] {
+            let dir = tmp();
+            let eng = built_engine(dir.path(), eng_tc);
+            let proj = project(dir.path(), proj_tc);
+            let ctx = ctx(dir.path());
+            let got = config::problem(&ctx, &make(&ctx, Some(&proj), Some(&eng)));
+            assert_eq!(got, None, "{proj_tc} {eng_tc}");
+        }
     }
 
     /// ja: プロジェクトの場所が無ければ、Lake プロジェクトが無いという理由を返す
@@ -4230,6 +4335,24 @@ mod 起動 {
         // パイプの入力は表示されないので、プロンプトと結果が同じ行に並ぶ。
         let answered = got.out.lines().any(|l| l.trim_start_matches("λ> ") == "13");
         assert!(answered, "{}", got.out);
+    }
+
+    /// ja: LEANI_INIT にディレクトリを指定して leani を実行すると、init ファイルが読めないと表示する
+    #[story("G2")]
+    #[test]
+    fn leani_init_にディレクトリを指定して_leani_を実行すると_init_ファイルが読めないと表示する() {
+        let dir = tmp();
+        config(dir.path(), NO_ENGINE);
+        let init = dir.path().join("init.d");
+        fs::create_dir(&init).expect("mkdir");
+
+        let got = run(real(dir.path()).env("LEANI_INIT", &init), "");
+
+        let all = format!("{}{}", got.out, got.err);
+        assert!(
+            all.contains(&format!("{} が読めない", init.display())),
+            "{all}"
+        );
     }
 
     /// ja: 出力先が閉じると、panic せずに exit 0 で終わる

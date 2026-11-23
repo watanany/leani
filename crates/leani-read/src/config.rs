@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use leani_core::pure::{abspath, same_toolchain};
+use leani_core::pure::{abspath, is_channel, same_toolchain};
 use leani_core::types::ConfigError;
 use regex::Regex;
 use toml::{Table, Value};
@@ -347,7 +347,8 @@ fn version_problem(cfg: &EnvConfig) -> Option<String> {
     let proj = read_toolchain(cfg.project.as_deref())?;
     let eng = read_toolchain(cfg.engine.as_deref())?;
     let engine = cfg.engine.as_deref().unwrap_or("");
-    if !same_toolchain(&proj, &eng) {
+    // チャンネルが指すバージョンは elan に聞かないと分からないので、比べない。
+    if !is_channel(&proj) && !is_channel(&eng) && !same_toolchain(&proj, &eng) {
         Some(format!(
             "エンジンのバージョンがプロジェクトと違う (プロジェクト={proj} / エンジン={eng})。\n  \
              {proj} でビルドし直す: cd {engine} && echo {proj} > lean-toolchain && lake build repl\n  \
@@ -388,25 +389,41 @@ pub fn from_config(
     let place = |key: &str| format!("env.{name}.{key}");
     let entry = as_table(Some(entry), &format!("env.{name}"), config)?;
     known_keys(&entry, &ENV_KEYS, &format!("env.{name}"), config)?;
-    // 引数で値を指定したときは、設定の値を読まないので、型も確かめない。
-    let project = match project.filter(|p| !p.is_empty()) {
+    // 引数で値を指定したときは、設定の値を読まないので、型も確かめない。-p はカレントディレクトリから、
+    // 設定の値は設定ファイルのあるディレクトリから解決する。-p "" は `make` が None にする。
+    let project = match project {
         Some(p) => Some(p.to_string()),
-        None => as_str(entry.get("project"), &place("project"), config)?,
+        None => in_config_dir(
+            ctx,
+            as_str(entry.get("project"), &place("project"), config)?,
+        ),
     };
     let imports = match imports {
         [] => as_imports(entry.get("imports"), &place("imports"), config)?,
         _ => imports.to_vec(),
     };
     let prompt = as_str(entry.get("prompt"), &place("prompt"), config)?;
-    let own_engine = as_str(entry.get("engine"), &place("engine"), config)?;
+    let own_engine = in_config_dir(ctx, as_str(entry.get("engine"), &place("engine"), config)?);
     Ok(EnvConfig::make(
         ctx,
         name,
         project.as_deref(),
         &imports,
         prompt.as_deref(),
-        own_engine.as_deref().filter(|e| !e.is_empty()).or(engine),
+        own_engine.as_deref().or(engine),
     ))
+}
+
+/// 設定ファイルに書いた相対パスを、設定ファイルのあるディレクトリから解決する。
+/// カレントディレクトリから解決すると、起動した場所によって違うディレクトリを指す。
+/// 空の値は None にする。
+fn in_config_dir(ctx: &Ctx, path: Option<String>) -> Option<String> {
+    let parent = Path::new(&ctx.config)
+        .parent()
+        .and_then(Path::to_str)
+        .unwrap_or("");
+    let dir = abspath(parent, &ctx.home, &ctx.cwd).unwrap_or_else(|| ctx.cwd.clone());
+    path.and_then(|p| abspath(&p, &ctx.home, &dir))
 }
 
 /// 名前で環境を選ばないときに推測する。-e も default も無いときと、-e を付けずに
@@ -450,9 +467,9 @@ pub fn resolve(
     let config = ctx.config.as_str();
     known_keys(conf, &TOP_KEYS, "", config)?;
     let table = as_table(conf.get("env"), "env", config)?;
-    let engine = as_str(conf.get("engine"), "engine", config)?;
-    // 名前も -i も -p も無いときだけ default を使う。
-    let chosen = match (name, imports, project.filter(|p| !p.is_empty())) {
+    let engine = in_config_dir(ctx, as_str(conf.get("engine"), "engine", config)?);
+    // 名前も -i も -p も無いときだけ default を使う。-p "" は、プロジェクトを使わない指定として扱う。
+    let chosen = match (name, imports, project) {
         (None, [], None) => as_str(conf.get("default"), "default", config)?,
         _ => name.map(String::from),
     };

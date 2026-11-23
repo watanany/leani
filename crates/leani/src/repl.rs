@@ -242,7 +242,8 @@ impl Repl {
 
     /// 起動した直後にすることを行う。init を実行し、`preload` があれば `:l` する。
     fn begin(&mut self, preload: Option<&str>) {
-        if Path::new(&self.ctx.init).is_file() {
+        // ディレクトリのように読めないものがあれば、`apply_init` が読めないと表示する。
+        if Path::new(&self.ctx.init).exists() {
             self.apply_init();
         }
         if let Some(path) = preload {
