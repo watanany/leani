@@ -131,7 +131,7 @@ fn lint_test_texts(root: &Path, script: &Path) -> Result<(), String> {
         .iter()
         .filter_map(|line| {
             let (place, text) = line.split_once(": ")?;
-            let ja = text.strip_prefix("ja: ")?;
+            let ja = text.strip_prefix("ja:")?.trim_start();
             Some((place.to_string(), ja.to_string()))
         })
         .unzip();

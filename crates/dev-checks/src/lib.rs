@@ -81,7 +81,8 @@ impl Notice {
                  動作を変えないリファクタリングなら、このまま続けてよい。"
                 .to_string(),
             Notice::SpecStale(why) => format!(
-                "docs/spec.md がテストと合っていない。`cargo run -p spec` で生成し直す ({})。",
+                "docs/spec.md がテストと合っていないか、`crates/spec` がテストを読めない。\
+                 理由がテストの書き方なら直してから、`cargo run -p spec` で生成し直す ({})。",
                 why.lines().collect::<Vec<_>>().join(" / ")
             ),
         }
@@ -103,9 +104,16 @@ fn counts(path: &str) -> bool {
     !(path.is_empty() || path.starts_with('.') || path.starts_with('/'))
 }
 
+/// テストを変えたかを確かめるコードか。`crates/spec` と `crates/story` は単体テストを crate の
+/// 中に持ち、パスからはテストを変えたかが分からないので、含めない。
 fn is_code(path: &str) -> bool {
-    (path.starts_with("crates/") && path.contains("/src/")) || path.starts_with("src/leani/")
+    let in_crate = path.starts_with("crates/")
+        && path.contains("/src/")
+        && !IN_CRATE_TESTS.iter().any(|dir| path.starts_with(dir));
+    in_crate || path.starts_with("src/leani/")
 }
+
+const IN_CRATE_TESTS: &[&str] = &["crates/spec/", "crates/story/"];
 
 fn is_test(path: &str) -> bool {
     path.starts_with("crates/leani/tests/") || path.starts_with("tests/")
@@ -114,11 +122,14 @@ fn is_test(path: &str) -> bool {
 /// 作業ツリーから作る知らせ。`docs/spec.md` は確かめない ([`all`] で確かめる)。
 pub fn notices(tree: &Tree) -> Vec<Notice> {
     let counted: Vec<&String> = tree.changed.iter().filter(|path| counts(path)).collect();
-    let on_base = match BASES.contains(&tree.branch.as_str()) && !counted.is_empty() {
-        true => vec![Notice::OnBase {
-            branch: tree.branch.clone(),
-        }],
-        false => vec![],
+    let branch = match detached(&tree.branch) {
+        true => Some("detached HEAD".to_string()),
+        false if BASES.contains(&tree.branch.as_str()) => Some(tree.branch.clone()),
+        false => None,
+    };
+    let on_base = match (branch, counted.is_empty()) {
+        (Some(branch), false) => vec![Notice::OnBase { branch }],
+        _ => vec![],
     };
     let untested = match counted.iter().any(|path| is_code(path))
         && !counted.iter().any(|path| is_test(path))
@@ -205,15 +216,23 @@ pub fn can_finish(given: &Finish) -> Result<(), String> {
 /// commit の件名に使う Conventional Commits の型 (docs/development.md の「作業の流れ」)。
 const TYPES: &[&str] = &["feat", "fix", "docs", "chore", "refactor", "test"];
 
-/// `git log --format=%s` の出力から、型と `: ` で始まらない件名と、日本語の文字を含まない件名を返す。
+/// `git log --format=%x00%B` の出力から、型と `: ` で始まらない件名と、日本語の文字を含まない件名を返す。
+/// 件名は、メッセージの 1 行目である。空の件名は `(件名が無い)` として返す。
+///
+/// `%s` は 1 段落目の行をつないで 1 行にするので、2 行目の日本語も件名に含めてしまう。
+/// 出力は、commit ごとに NUL で始まる。最初の NUL の前は commit ではない。
 pub fn bad_subjects(log: &str) -> Vec<String> {
-    log.lines()
-        .filter(|subject| !subject.is_empty())
+    log.split('\0')
+        .skip(1)
+        .map(|message| message.lines().next().unwrap_or(""))
         .filter(|subject| {
             let typed = TYPES.iter().any(|t| subject.starts_with(&format!("{t}: ")));
             !(typed && subject.chars().any(japanese))
         })
-        .map(str::to_string)
+        .map(|subject| match subject.is_empty() {
+            true => "(件名が無い)".to_string(),
+            false => subject.to_string(),
+        })
         .collect()
 }
 
@@ -386,11 +405,13 @@ fn hunk_start(text: &str) -> Option<usize> {
 /// `--no-textconv` を付けるのは、[`guard`] の既知のキーに漏れがあったときのためである。
 /// `git diff` には `--ignore-submodules=all` も付ける。[`guard`] は submodule の config を
 /// 確かめないので、git を submodule の中で動かさないためである。
+///
+/// `core.quotePath=false` は、日本語のファイル名を `"\346..."` の形にせず、そのまま出させる。
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["-c", "core.fsmonitor=false"])
+        .args(["-c", "core.fsmonitor=false", "-c", "core.quotePath=false"])
         .args(args)
         .output()
         .map_err(|e| format!("git: {e}"))?;
@@ -489,14 +510,19 @@ pub fn tree(root: &Path) -> Result<Tree, String> {
     })
 }
 
-/// [`notices`] に、`docs/spec.md` がテストと合っていないことの知らせを足す。
-/// SPEC はテストとストーリーから作るので、それらを変えたときだけ確かめる。
+/// `docs/spec.md` を確かめるか。SPEC はテストとストーリーから `crates/spec` が作るので、
+/// それらか、`docs/spec.md` そのものを変えたときだけ確かめる。
+pub fn checks_spec(tree: &Tree) -> bool {
+    tree.changed.iter().any(|path| {
+        is_test(path)
+            || path.starts_with("crates/spec/")
+            || matches!(path.as_str(), "docs/stories.toml" | "docs/spec.md")
+    })
+}
+
+/// [`notices`] に、`docs/spec.md` がテストと合っていないことの知らせを足す ([`checks_spec`])。
 pub fn all(root: &Path, tree: &Tree) -> Vec<Notice> {
-    let spec_inputs = tree
-        .changed
-        .iter()
-        .any(|path| is_test(path) || path == "docs/stories.toml");
-    let spec = match spec_inputs {
+    let spec = match checks_spec(tree) {
         true => spec::check(root)
             .err()
             .map(Notice::SpecStale)
@@ -509,6 +535,7 @@ pub fn all(root: &Path, tree: &Tree) -> Vec<Notice> {
 
 /// [`BASE`] から足したテストの文。[`BASE`] から作業ツリーまでの差分と、追跡していない
 /// テストのファイルの全体から集める。追跡していないファイルは `git diff` に出ないためである。
+/// 追跡していないファイルのうち、`.rs` と `.py` でないもの (画像や `.DS_Store`) は読まない。
 pub fn test_texts(root: &Path) -> Result<Vec<String>, String> {
     guard(root)?;
     let tracked = git(
@@ -539,7 +566,7 @@ pub fn test_texts(root: &Path) -> Result<Vec<String>, String> {
         ],
     )?
     .split('\0')
-    .filter(|file| !file.is_empty())
+    .filter(|file| file.ends_with(".rs") || file.ends_with(".py"))
     .map(|file| {
         std::fs::read_to_string(root.join(file))
             .map(|content| file_texts(file, &content))
@@ -601,7 +628,10 @@ pub fn finish(root: &Path, recorded: Option<&str>) -> Result<(), String> {
     };
     can_finish(&given)?;
     let range = format!("{BASE}..HEAD");
-    let log = git(root, &["log", "--no-show-signature", "--format=%s", &range])?;
+    let log = git(
+        root,
+        &["log", "--no-show-signature", "--format=%x00%B", &range],
+    )?;
     match bad_subjects(&log).as_slice() {
         [] => Ok(()),
         bad => Err(format!(
@@ -646,16 +676,11 @@ struct Answer {
 }
 
 /// ng の直した文 (fixed) が、元の文 (text) の直しとして使えないときに、その理由を返す。
-/// fixed は text と同じ `ja:` で始まり、その後ろに文があり、text と違わなければならない。
+/// fixed は `ja:` で始まり、その後ろに文があり、text と違わなければならない。
 fn fixed_problem(text: &str, fixed: &str) -> Option<String> {
-    let prefix = text.split_once(':').map_or("", |(p, _)| p);
-    match fixed.strip_prefix(prefix).and_then(|r| r.strip_prefix(':')) {
-        None => Some(format!(
-            "fixed が元の文と同じ {prefix}: で始まらない: {fixed}"
-        )),
-        Some(rest) if rest.trim().is_empty() => {
-            Some(format!("fixed の {prefix}: の後ろに文が無い"))
-        }
+    match fixed.strip_prefix("ja:") {
+        None => Some(format!("fixed が ja: で始まらない: {fixed}")),
+        Some(rest) if rest.trim().is_empty() => Some("fixed の ja: の後ろに文が無い".to_string()),
         Some(_) if fixed.trim() == text.trim() => Some("fixed が元の文と同じ".to_string()),
         Some(_) => None,
     }

@@ -3256,6 +3256,46 @@ mod 作業ツリーから作る知らせ {
         assert_eq!(found, vec![]);
     }
 
+    /// ja: detached HEAD でファイルを変えた作業ツリーには、detached HEAD の上だという知らせを返す
+    #[story("X4")]
+    #[test]
+    fn detached_head_でファイルを変えた作業ツリーには_detached_head_の上だという知らせを返す() {
+        let found = notices(&tree("HEAD", &["docs/guide/proof.md"]));
+        assert_eq!(
+            found,
+            vec![Notice::OnBase {
+                branch: "detached HEAD".to_string()
+            }]
+        );
+    }
+
+    /// ja: 枝で crates/spec と crates/story の下のコードだけを変えた作業ツリーには、空の一覧を返す
+    #[story("X4")]
+    #[test]
+    fn 枝で_crates_spec_と_crates_story_の下のコードだけを変えた作業ツリーには_空の一覧を返す() {
+        // spec と story の単体テストは crate の中にあるので、パスからはテストを変えたかが
+        // 分からない。
+        let found = notices(&tree(
+            "hooks",
+            &["crates/spec/src/lib.rs", "crates/story/src/lib.rs"],
+        ));
+        assert_eq!(found, vec![]);
+    }
+
+    /// ja: docs/spec.md か crates/spec の下のファイルを変えた作業ツリーには true を返し、ほかのファイルだけを変えた作業ツリーには false を返す
+    #[story("X4")]
+    #[test]
+    fn docs_spec_md_か_crates_spec_の下のファイルを変えた作業ツリーには_true_を返し_ほかのファイルだけを変えた作業ツリーには_false_を返す()
+     {
+        let checks = |changed: &[&str]| dev_checks::checks_spec(&tree("hooks", changed));
+        assert!(checks(&["docs/spec.md"]));
+        assert!(checks(&["crates/spec/src/lib.rs"]));
+        assert!(!checks(&[
+            "docs/guide/proof.md",
+            "crates/leani/src/repl.rs"
+        ]));
+    }
+
     /// ja: main-rs で . で始まるファイルだけを変えた作業ツリーには、空の一覧を返す
     #[story("X4")]
     #[test]
@@ -3402,6 +3442,51 @@ mod main_rs_から足したテストの文 {
         assert_eq!(
             test_texts(dir.path()).expect("test_texts"),
             vec!["crates/leani/tests/new.rs:2: ja: 新しい文"]
+        );
+    }
+
+    /// ja: 日本語の名前のテストのファイルで足した ja: の行を、そのファイルの名前を付けて返す
+    #[story("X5")]
+    #[test]
+    fn 日本語の名前のテストのファイルで足した_ja_の行を_そのファイルの名前を付けて返す() {
+        let dir = tmp();
+        git(dir.path(), &["init", "-q", "-b", "main-rs"]);
+        commit(dir.path(), &[("README.md", "x\n")], "docs: README");
+        git(dir.path(), &["switch", "-q", "-c", "topic"]);
+        commit(
+            dir.path(),
+            &[(
+                "crates/leani/tests/履歴.rs",
+                "mod x {\n    /// ja: 足した文\n}\n",
+            )],
+            "test: 足す",
+        );
+        assert_eq!(
+            test_texts(dir.path()).expect("test_texts"),
+            vec!["crates/leani/tests/履歴.rs:2: ja: 足した文"]
+        );
+    }
+
+    /// ja: 追跡していない UTF-8 でないファイルがテストのディレクトリにあっても、テストのファイルの ja: の行を返す
+    #[story("X5")]
+    #[test]
+    fn 追跡していない_utf_8_でないファイルがテストのディレクトリにあっても_テストのファイルの_ja_の行を返す()
+     {
+        let dir = tmp();
+        git(dir.path(), &["init", "-q", "-b", "main-rs"]);
+        commit(dir.path(), &[("README.md", "x\n")], "docs: README");
+        git(dir.path(), &["switch", "-q", "-c", "topic"]);
+        let tests = dir.path().join("tests");
+        fs::create_dir_all(&tests).expect("mkdir");
+        fs::write(tests.join("image.png"), [0x89, 0x50, 0xff, 0xfe]).expect("write");
+        fs::write(
+            tests.join("test_new.py"),
+            "def test_x():\n    \"\"\"\n    ja: 新しい文\n    \"\"\"\n",
+        )
+        .expect("write");
+        assert_eq!(
+            test_texts(dir.path()).expect("test_texts"),
+            vec!["tests/test_new.py:3: ja: 新しい文"]
         );
     }
 }
@@ -3623,26 +3708,47 @@ mod merge_する前の確かめ {
 mod commit_の件名の確かめ {
     //! ja: commit の件名の確かめ
     //!
-    //! `dev-checks can-finish` が、main-rs から足した commit の件名
-    //! (`git log --format=%s`) を確かめる。
+    //! `dev-checks can-finish` が、main-rs から足した commit のメッセージ
+    //! (`git log --format=%x00%B`) を読み、1 行目の件名を確かめる。
     use super::*;
     use dev_checks::bad_subjects;
+
+    /// `git log --format=%x00%B` の出力の形にする。
+    fn log(messages: &[&str]) -> String {
+        messages.iter().map(|m| format!("\0{m}\n")).collect()
+    }
 
     /// ja: feat: のような型で始まらない件名と、日本語の文字を含まない件名を、元の順に返す
     #[story("X5")]
     #[test]
     fn feat_のような型で始まらない件名と_日本語の文字を含まない件名を_元の順に返す() {
-        let log = "\
-feat: 枝を切る
-fix: typo
-枝を切る
-docs(spec): 文書を直す
-chore: 整形する
-";
+        let log = log(&[
+            "feat: 枝を切る",
+            "fix: typo",
+            "枝を切る",
+            "docs(spec): 文書を直す",
+            "chore: 整形する\n\n本文",
+        ]);
         assert_eq!(
-            bad_subjects(log),
+            bad_subjects(&log),
             vec!["fix: typo", "枝を切る", "docs(spec): 文書を直す"]
         );
+    }
+
+    /// ja: 空のメッセージには件名が無いという文を返し、2 行目にだけ日本語の文字があるメッセージには 1 行目を返す
+    #[story("X5")]
+    #[test]
+    fn 空のメッセージには件名が無いという文を返し_2_行目にだけ日本語の文字があるメッセージには_1_行目を返す()
+     {
+        let log = log(&["", "fix: typo\n直す"]);
+        assert_eq!(bad_subjects(&log), vec!["(件名が無い)", "fix: typo"]);
+    }
+
+    /// ja: commit が無い出力には、空の一覧を返す
+    #[story("X5")]
+    #[test]
+    fn commit_が無い出力には_空の一覧を返す() {
+        assert_eq!(bad_subjects(""), Vec::<String>::new());
     }
 }
 

@@ -9,7 +9,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 565 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 572 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -870,6 +870,9 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - main-rs でコードとテストを変えた作業ツリーには、枝を切る知らせだけを返す (parsing / 作業ツリーから作る知らせ)
 - 枝でテストを変えずにコードを変えた作業ツリーには、テストを先に書く知らせを返す (parsing / 作業ツリーから作る知らせ)
 - 枝でコードとテストを変えた作業ツリーには、空の一覧を返す (parsing / 作業ツリーから作る知らせ)
+- detached HEAD でファイルを変えた作業ツリーには、detached HEAD の上だという知らせを返す (parsing / 作業ツリーから作る知らせ)
+- 枝で crates/spec と crates/story の下のコードだけを変えた作業ツリーには、空の一覧を返す (parsing / 作業ツリーから作る知らせ)
+- docs/spec.md か crates/spec の下のファイルを変えた作業ツリーには true を返し、ほかのファイルだけを変えた作業ツリーには false を返す (parsing / 作業ツリーから作る知らせ)
 - main-rs で . で始まるファイルだけを変えた作業ツリーには、空の一覧を返す (parsing / 作業ツリーから作る知らせ)
 - ファイルを変えた PostToolUse の入力には、そのファイルに関係する知らせだけを含む応答を返す (parsing / hook への応答)
 - Stop の入力には、知らせを理由にして止める応答を返す (parsing / hook への応答)
@@ -883,6 +886,8 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 ### X5 開発用のスキルの決まった手順は、AI に任せずにスクリプトで行い、毎回同じ結果にしたい
 
 - 追跡していないテストのファイルにある ja: の行を、ファイルの名前と行の番号を付けて返す (parsing / main-rs から足したテストの文)
+- 日本語の名前のテストのファイルで足した ja: の行を、そのファイルの名前を付けて返す (parsing / main-rs から足したテストの文)
+- 追跡していない UTF-8 でないファイルがテストのディレクトリにあっても、テストのファイルの ja: の行を返す (parsing / main-rs から足したテストの文)
 - main-rs には Ok を返す (parsing / 枝を切る前の確かめ)
 - main には、git switch main-rs を案内するエラーを返す (parsing / 枝を切る前の確かめ)
 - main-rs と main のほかの枝には、その枝の名前を含むエラーを返す (parsing / 枝を切る前の確かめ)
@@ -896,6 +901,8 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - HEAD が記録した commit と違うときは、エラーを返す (parsing / merge する前の確かめ)
 - 記録した commit が無いときは、HEAD を比べずに Ok を返す (parsing / merge する前の確かめ)
 - feat: のような型で始まらない件名と、日本語の文字を含まない件名を、元の順に返す (parsing / commit の件名の確かめ)
+- 空のメッセージには件名が無いという文を返し、2 行目にだけ日本語の文字があるメッセージには 1 行目を返す (parsing / commit の件名の確かめ)
+- commit が無い出力には、空の一覧を返す (parsing / commit の件名の確かめ)
 - crates/dev-checks か crates/spec の下のファイルか、Cargo.toml か、Cargo.lock を変えたときは、cargo install --path crates/dev-checks を頼む文を返す (parsing / merge のあとの案内)
 - ほかのファイルだけを変えたときは None を返す (parsing / merge のあとの案内)
 - 今の文を 1 つずつ持つ答えには、ng の文の一覧を返し、関数名か mod の名前も変えることを添える (parsing / テストの文の判断の確かめ)
