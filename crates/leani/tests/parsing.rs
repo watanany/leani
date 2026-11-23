@@ -3985,6 +3985,37 @@ mod 起動 {
         assert!(repl.is_file(), "repl が無い: {}", repl.display());
     }
 
+    /// ja: lean-toolchain のあるディレクトリでプロジェクトの無い環境の leani --setup を実行すると、elan の既定のバージョンでエンジンを用意する
+    #[story("G3")]
+    #[test]
+    fn lean_toolchain_のあるディレクトリでプロジェクトの無い環境の_leani_setup_を実行すると_elan_の既定のバージョンでエンジンを用意する()
+     {
+        // 別の Lean プロジェクトの中で起動したとき。lean はカレントディレクトリの
+        // lean-toolchain を見てバージョンを決める。
+        let dir = tmp();
+        config(dir.path(), NO_ENGINE);
+        fs::write(
+            dir.path().join("lean-toolchain"),
+            "leanprover/lean4:v4.2.0\n",
+        )
+        .expect("write");
+        let git = fake_git(&dir.path().join("git.log"), &["v4.1.0", "v4.2.0"]);
+        let lake = fake_lake(&dir.path().join("lake.count"));
+        let lean = "if [ -f lean-toolchain ]; then v=4.2.0; else v=4.1.0; fi\n\
+                    echo \"Lean (version $v, arm64-apple-darwin, commit 0, Release)\"";
+        let path = fake_tools(
+            dir.path(),
+            &[("elan", ""), ("git", &git), ("lake", &lake), ("lean", lean)],
+        );
+
+        let got = run(isolated(dir.path(), &[("PATH", &path)]).arg("--setup"), "");
+
+        assert_eq!(got.code, 0, "{}", got.err);
+        let engines = dir.path().join("state/leani/engine");
+        assert!(engines.join("v4.1.0").is_dir(), "{}", got.out);
+        assert!(!engines.join("v4.2.0").exists(), "{}", got.out);
+    }
+
     /// ja: leani を実行してエンジンが起動しなければ、起動しなかったと表示して exit 1 で終わる
     #[story("G4")]
     #[test]

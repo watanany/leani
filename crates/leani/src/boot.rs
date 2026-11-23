@@ -216,6 +216,10 @@ fn show(out: &mut dyn Write, ctx: &Ctx, text: &str) {
 ///
 /// 待っているあいだは、端末なら `out` に 1 行表示し、終わったら消す。何も表示しないと
 /// leani が止まったように見える。
+///
+/// lean は `/` で実行する。lean はカレントディレクトリから上の lean-toolchain を見て
+/// バージョンを決めるので、leani のカレントディレクトリで実行すると、プロジェクトの
+/// 無い環境でも、そこにある別のプロジェクトのバージョンを返す。
 fn lean_toolchain(
     ctx: &Ctx,
     out: &mut dyn Write,
@@ -223,7 +227,7 @@ fn lean_toolchain(
 ) -> Result<Option<String>, EngineFault> {
     let style = Style { color: ctx.color };
     show(out, ctx, &style.dim("Lean のバージョンを調べている…"));
-    let got = run(ctx, "lean", args, None, true, None);
+    let got = run(ctx, "lean", args, Some("/"), true, None);
     show(out, ctx, "\r\x1b[K");
     match got {
         Ok(got) => Ok(toolchain_of_version(&got.stdout)),

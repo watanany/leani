@@ -9,7 +9,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 527 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 528 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -630,6 +630,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - Lake プロジェクトの外では、プロジェクトの無い plain という環境にする (parsing / Lake プロジェクトの判定)
 - エンジンが用意済みなら、leani --setup を実行すると用意せずに用意済みと表示する (parsing / 起動)
 - エンジンが無ければ、LEANI_NO_SETUP があっても leani --setup でエンジンを用意する (parsing / 起動)
+- lean-toolchain のあるディレクトリでプロジェクトの無い環境の leani --setup を実行すると、elan の既定のバージョンでエンジンを用意する (parsing / 起動)
 - エンジンの用意の途中で Ctrl-C を押すと、手動の手順を表示せずに exit 130 で終わる (parsing / 起動)
 - バージョンを調べている途中で Ctrl-C を押すと、exit 130 で終わる (parsing / 起動)
 
