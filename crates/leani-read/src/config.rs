@@ -148,6 +148,37 @@ pub fn as_table(value: Option<&Value>, place: &str, config: &str) -> Result<Tabl
     }
 }
 
+/// 一番上に書けるキー。
+const TOP_KEYS: [&str; 3] = ["default", "engine", "env"];
+
+/// 環境の表 (`env.<名前>`) に書けるキー。
+const ENV_KEYS: [&str; 4] = ["project", "imports", "prompt", "engine"];
+
+/// 表に書けないキーがあればエラーにする。
+///
+/// 書き間違えたキー (`imports` を `import` と書くなど) を無視すると、書いたつもりの
+/// 設定が効かないまま起動する。型が違う値をエラーにするのと同じ扱いにする。
+/// `place` は表の場所 (一番上なら空)。
+pub fn known_keys(
+    table: &Table,
+    known: &[&str],
+    place: &str,
+    config: &str,
+) -> Result<(), ConfigError> {
+    let full = |key: &str| match place {
+        "" => key.to_string(),
+        _ => format!("{place}.{key}"),
+    };
+    match table.keys().find(|k| !known.contains(&k.as_str())) {
+        None => Ok(()),
+        Some(key) => Err(ConfigError(format!(
+            "設定に書けないキー: {} ({config})\n  書けるキー: {}",
+            full(key),
+            known.iter().map(|k| full(k)).collect::<Vec<_>>().join(" ")
+        ))),
+    }
+}
+
 /// 設定に書いてある環境の名前を、名前の順に返す (`:env` の切り替え先の一覧)。
 pub fn env_names(conf: &Table, config: &str) -> Result<Vec<String>, ConfigError> {
     as_table(conf.get("env"), "env", config).map(|t| t.keys().cloned().collect())
@@ -345,6 +376,7 @@ pub fn from_config(
     };
     let place = |key: &str| format!("env.{name}.{key}");
     let entry = as_table(Some(entry), &format!("env.{name}"), config)?;
+    known_keys(&entry, &ENV_KEYS, &format!("env.{name}"), config)?;
     // 引数で値を指定したときは、設定の値を読まないので、型も確かめない。
     let project = match project.filter(|p| !p.is_empty()) {
         Some(p) => Some(p.to_string()),
@@ -405,6 +437,7 @@ pub fn resolve(
     conf: &Table,
 ) -> Result<EnvConfig, ConfigError> {
     let config = ctx.config.as_str();
+    known_keys(conf, &TOP_KEYS, "", config)?;
     let table = as_table(conf.get("env"), "env", config)?;
     let engine = as_str(conf.get("engine"), "engine", config)?;
     // 名前も -i も -p も無いときだけ default を使う。

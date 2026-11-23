@@ -1179,6 +1179,44 @@ mod 設定の値の型 {
     }
 }
 
+mod 設定に書けないキー {
+    //! ja: 設定に書けないキー
+    //!
+    //! 書き間違えたキーを無視すると、書いたつもりの設定が効かないまま起動する。
+    use super::*;
+
+    fn resolve_err(src: &str) -> String {
+        config::resolve(&ctx_at("/"), None, None, &[], &table(src))
+            .expect_err("エラーにならない")
+            .0
+    }
+
+    /// ja: 環境の表に imports でなく import と書くと、そのキーの名前と書けるキーを含むエラーを返す
+    #[story("G4")]
+    #[test]
+    fn 環境の表に_imports_でなく_import_と書くと_そのキーの名前と書けるキーを含むエラーを返す() {
+        let why = resolve_err("default = \"m\"\n[env.m]\nimport = [\"Mathlib\"]\n");
+        assert!(why.contains("env.m.import"), "{why}");
+        assert!(why.contains("imports"), "{why}");
+    }
+
+    /// ja: 一番上に default でなく defualt と書くと、そのキーの名前を含むエラーを返す
+    #[story("G4")]
+    #[test]
+    fn 一番上に_default_でなく_defualt_と書くと_そのキーの名前を含むエラーを返す() {
+        let why = resolve_err("defualt = \"m\"\n[env.m]\n");
+        assert!(why.contains("defualt"), "{why}");
+    }
+
+    /// ja: env でなく envs の表に環境を書くと、envs を含むエラーを返す
+    #[story("G4")]
+    #[test]
+    fn env_でなく_envs_の表に環境を書くと_envs_を含むエラーを返す() {
+        let why = resolve_err("default = \"m\"\n[envs.m]\nimports = [\"A\"]\n");
+        assert!(why.contains("envs"), "{why}");
+    }
+}
+
 mod 起動する環境の決め方 {
     //! ja: 起動する環境の決め方
     //!

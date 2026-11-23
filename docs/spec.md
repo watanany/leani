@@ -9,7 +9,7 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 529 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 532 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -657,6 +657,9 @@ leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめ
 - 表で書くべき env や env.m が別の型なら、表を求めるエラーを返す (parsing / 設定の値の型)
 - default が文字列でなければ、default を含むエラーを返す (parsing / 設定の値の型)
 - 正しく書いた設定からは、名前と imports と prompt をそのまま返す (parsing / 設定の値の型)
+- 環境の表に imports でなく import と書くと、そのキーの名前と書けるキーを含むエラーを返す (parsing / 設定に書けないキー)
+- 一番上に default でなく defualt と書くと、そのキーの名前を含むエラーを返す (parsing / 設定に書けないキー)
+- env でなく envs の表に環境を書くと、envs を含むエラーを返す (parsing / 設定に書けないキー)
 - 切り替え先の起動に失敗した結果と中断した結果には、元の環境を起動する GoBack を返す (parsing / :env で起動の結果を受けたあとにすることの決め方)
 - 元の環境の起動に成功した結果には Install を返す (parsing / :env で起動の結果を受けたあとにすることの決め方)
 - 元の環境の起動を中断した結果には Suspend を返す (parsing / :env で起動の結果を受けたあとにすることの決め方)
