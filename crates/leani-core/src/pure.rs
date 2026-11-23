@@ -808,7 +808,8 @@ pub fn with_header(raw: &str, probe: &str, imports: &str) -> String {
 /// モジュールがヘッダに含まれなくなる。その場合 `:save` は「宣言 n 件を書き出した」
 /// と成功を報告するのに、書き出したファイルは `:l` でも lean でもエラーになる
 /// (Unknown identifier が並ぶ)。module のファイルを `:l` していたら、`module` と
-/// その import をそのまま書き、設定の import は足さない (`with_header`)。
+/// その import をそのまま書き、設定の import は足さない (`:l` で送るソースの
+/// `with_header` と同じ)。
 pub fn save_header(imports: &[String], loaded: &Header) -> String {
     if loaded.module {
         module_header(&loaded.imports)

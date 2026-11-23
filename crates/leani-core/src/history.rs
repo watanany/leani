@@ -26,23 +26,15 @@ pub fn history_entry(stamp: &str, src: &str) -> String {
 /// 扱うので、読めない形式の行は無視される。行末の `\r` は外す (CRLF で書かれた
 /// ファイルも読める)。
 pub fn history_strings(text: &str) -> Vec<String> {
-    let mut entries = Vec::new();
-    let mut lines: Vec<&str> = Vec::new();
-    for line in text.split('\n') {
-        // 残すと、呼び出した入力の各行の末尾に \r が付いたままエンジンに送られる。
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        match line.strip_prefix('+') {
-            Some(body) => lines.push(body),
-            None => {
-                if !lines.is_empty() {
-                    entries.push(lines.join("\n"));
-                }
-                lines.clear();
-            }
-        }
-    }
-    if !lines.is_empty() {
-        entries.push(lines.join("\n"));
-    }
-    entries
+    // 行ごとに、`+` で始まれば中身、そうでなければ None にする。\r を残すと、
+    // 呼び出した入力の各行の末尾に \r が付いたままエンジンに送られる。
+    let bodies: Vec<Option<&str>> = text
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line).strip_prefix('+'))
+        .collect();
+    bodies
+        .split(Option::is_none)
+        .filter(|run| !run.is_empty())
+        .map(|run| run.iter().flatten().copied().collect::<Vec<_>>().join("\n"))
+        .collect()
 }

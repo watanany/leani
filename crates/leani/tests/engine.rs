@@ -1760,18 +1760,6 @@ mod 履歴の書き出し {
         assert!(has_history(true));
         assert!(!has_history(false));
     }
-
-    /// ja: 行編集が 1 行を履歴に追加しようとすると、その行を記録せず、読み込んだ履歴を空のままにする
-    #[story("C3", "F3")]
-    #[test]
-    fn 行編集が_1_行を履歴に追加しようとすると_その行を記録せず_読み込んだ履歴を空のままにする() {
-        // 行編集の crate は 1 行読むたびに 1 行追加しようとする。受け付けると
-        // 複数行の宣言が行ごとに分かれ、呼び戻すのに Ctrl-P が何度も必要になる。
-        let dir = tempfile::tempdir().expect("tempdir");
-        let history = BlockHistory::new(dir.path().join("history"));
-        history.append_string("  | 0 => 1");
-        assert!(history.load().is_empty());
-    }
 }
 
 mod 履歴から呼び出した入力 {

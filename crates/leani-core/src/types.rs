@@ -57,7 +57,7 @@ impl Proof {
     }
 }
 
-/// Repl が表示を出す先。端末と Jupyter で実装を差し替える。
+/// Repl が表示を出す先。端末に出す実装と、テストで文字列にためる実装がある。
 pub trait Output: Send {
     /// 改行を付けずに表示を出す。
     fn put(&mut self, text: &str);
@@ -68,7 +68,7 @@ pub trait Output: Send {
         self.put("\n");
     }
 
-    /// エラーを出す。Jupyter ではセルの結果をエラーにする。
+    /// エラーを出す。
     fn fail(&mut self, text: &str);
 
     /// `:!` で shell のコマンドを実行し、その出力を表示する。

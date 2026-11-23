@@ -42,9 +42,6 @@ impl BlockHistory {
         Arc::clone(&self.entries)
     }
 
-    /// 行ごとの追加。何もしない (行編集の crate が呼ぶ分を捨てる)。
-    pub fn append_string(&self, _line: &str) {}
-
     /// 1 件として追記する。書けなくても (ディレクトリが無い、権限が無い) 履歴は
     /// 残らないだけなので、エラーは報告しない。
     pub fn record(&self, src: &str) {

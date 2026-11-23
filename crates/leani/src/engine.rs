@@ -70,13 +70,6 @@ pub struct Replay {
     pub interrupted: bool,
 }
 
-impl Replay {
-    /// 環境から無くなったものがあるか。
-    pub fn dropped(&self) -> bool {
-        !(self.failed.is_empty() && self.skipped.is_empty() && self.notes.is_empty())
-    }
-}
-
 /// テスト用の差し込み口が、やりとりのどの時点で呼ばれたか。
 #[derive(Clone, Copy, Debug)]
 pub enum Stage<'a> {
@@ -140,6 +133,7 @@ pub struct Engine {
     loaded_header: Header,
     /// init で実行したソース。
     init_src: Option<String>,
+    #[cfg(feature = "testing")]
     hook: Option<ExchangeHook>,
 }
 
@@ -172,6 +166,7 @@ impl Engine {
             loaded_src: None,
             loaded_header: Header::default(),
             init_src: None,
+            #[cfg(feature = "testing")]
             hook: None,
         };
         eng.spawn()?;
@@ -229,6 +224,8 @@ impl Engine {
     }
 
     /// プロセスの id。テストがプロセスだけを kill するときに使う。
+    #[cfg(feature = "testing")]
+    #[doc(hidden)]
     pub fn pid(&self) -> Option<u32> {
         self.proc.as_ref().map(Child::id)
     }
@@ -244,18 +241,31 @@ impl Engine {
 
     /// やりとりの差し込み口を入れる。テストと、`:env` で `Engine` を作り直す `Repl`
     /// が使う。
+    ///
+    /// 差し込み口は `testing` feature のときだけ持つ。そうでなければ何もしない。
+    /// `Repl` は feature によらず同じコードで差し込み口を引き継げる。
+    #[cfg(feature = "testing")]
     #[doc(hidden)]
     pub fn set_hook(&mut self, hook: Option<ExchangeHook>) {
         self.hook = hook;
     }
 
+    #[cfg(not(feature = "testing"))]
+    pub fn set_hook(&mut self, _hook: Option<ExchangeHook>) {}
+
     /// 差し込み口を外して返す。`:env` が新しい `Engine` に引き継ぐ。
     ///
     /// 差し込み口は `Engine` の値が持つので、`Repl` が `Engine` を作り直すときに
-    /// 持ち越す。テストでなければ常に None。
+    /// 持ち越す。
+    #[cfg(feature = "testing")]
     #[doc(hidden)]
     pub fn take_hook(&mut self) -> Option<ExchangeHook> {
         self.hook.take()
+    }
+
+    #[cfg(not(feature = "testing"))]
+    pub fn take_hook(&mut self) -> Option<ExchangeHook> {
+        None
     }
 
     /// 環境を捨てて、boot に失敗した状態にする。テストだけが使う。
@@ -375,11 +385,17 @@ impl Engine {
         }
     }
 
+    #[cfg(feature = "testing")]
     fn hook(&mut self, stage: Stage<'_>) -> Hooked {
         match self.hook.as_mut() {
             Some(f) => f(stage),
             None => Hooked::Pass,
         }
+    }
+
+    #[cfg(not(feature = "testing"))]
+    fn hook(&mut self, _stage: Stage<'_>) -> Hooked {
+        Hooked::Pass
     }
 
     /// 差し込み口の指示のうち、続ける以外のものを実行する。`None` なら続ける。

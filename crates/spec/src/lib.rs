@@ -166,7 +166,7 @@ fn sentence(lines: &[String], at: &str) -> Result<String, String> {
 // ------------------------------------------------------------------ 名前
 
 /// `ja:` の文から作る識別子。小文字にし、識別子に使えない文字 (Unicode の XID_Continue で
-/// ない文字と `・`) と `_` の並びを 1 つの `_` にして、両端の `_` を消す。
+/// ない文字と `NOT_IN_NAMES`) と `_` の並びを 1 つの `_` にして、両端の `_` を消す。
 pub fn ident(ja: &str) -> String {
     ja.to_lowercase()
         .split(|c: char| {

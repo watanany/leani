@@ -727,10 +727,9 @@ class Repl:
                 self.out.write("^C")
                 continue
             except UnicodeDecodeError as e:
-                # main が errors="replace" に設定し直すのは tty でない stdin だけ。
-                # stdin が端末で stdout が端末でないとき (`leani | tee log` など) は
-                # input() が strict のまま読むので、この例外が起きる。ここでループを
-                # 終了すると、それまでに実行した宣言も失われる。その行だけを捨てる。
+                # input() が UTF-8 として読めない行を読むと、この例外が起きる。ここで
+                # ループを終了すると、それまでに実行した宣言も失われる。その行だけを
+                # 捨てる。
                 self.out.fail(red(f"UTF-8 として読めない行を飛ばした ({e.reason})"))
                 continue
 
@@ -745,7 +744,7 @@ class Repl:
                 self.out.write("^C")
             except EnvLost:
                 # 環境が 1 つも無いので、続けてもどの入力もエラーになる。
-                # cli が終了する。
+                # 呼び出し元に任せる。
                 raise
             except Exception as e:
                 self.out.fail(red(f"内部エラー: {type(e).__name__}: {e}"))

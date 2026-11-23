@@ -78,8 +78,7 @@ pub struct Ctx {
     /// stdin は端末ではない。`new` は `tty` と同じ値にする。
     pub stdin_tty: bool,
     /// 色を付けるかどうかは起動時に決める。パイプに出力するときは色を付けない。
-    /// Jupyter のカーネルは stdout が端末ではないが、ノートブックは ANSI の色を
-    /// 表示できるので、kernelspec で FORCE_COLOR を指定して色を付ける。
+    /// stdout が端末でなくても、FORCE_COLOR があれば色を付ける。
     pub color: bool,
     /// Ctrl-C で立つ。SIGINT のハンドラは bin だけが登録する。確かめた箇所で
     /// `swap(false)` で読んで消す。

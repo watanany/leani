@@ -44,7 +44,7 @@ leani [オプション] [file.lean]
   -V, --version        環境、Lean のバージョン、ファイルの場所を表示する
   -h, --help           このヘルプを表示する
 
-環境は {config} に書く。設定が無ければ、カレントディレクトリの
+環境は {config} に書く。default の環境が無ければ、カレントディレクトリの
 lakefile から Lake プロジェクトと lean_lib を推測する。Lake プロジェクトの外では
 Lean 本体だけで起動する。init ファイルは {init}。
 

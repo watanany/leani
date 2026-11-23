@@ -57,7 +57,7 @@ pub fn abbrev_head(head: &str) -> Option<&str> {
     }
 }
 
-/// `\name` を置き換える記号の候補を返す。端末と Jupyter の Tab 補完で使う。
+/// `\name` を置き換える記号の候補を返す。端末の Tab 補完で使う。
 ///
 /// name と一致するキーの記号を先頭に置き、name で始まるほかのキーの記号をキーの
 /// 順に続ける。同じ記号は 1 回だけ返す。name が空なら、候補が多すぎるので返さない。
@@ -71,12 +71,12 @@ pub fn abbrev_candidates(name: &str) -> Vec<&'static str> {
             .take_while(|(k, _)| k.starts_with(name))
             .filter(|(k, _)| *k != name)
             .map(|(_, s)| s);
-        exact.chain(longer).fold(Vec::new(), |mut seen, s| {
-            if !seen.contains(&s.as_str()) {
-                seen.push(s.as_str());
-            }
-            seen
-        })
+        let all: Vec<&'static str> = exact.chain(longer).map(String::as_str).collect();
+        all.iter()
+            .enumerate()
+            .filter(|(i, s)| !all[..*i].contains(s))
+            .map(|(_, s)| *s)
+            .collect()
     }
 }
 
