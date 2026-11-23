@@ -30,7 +30,9 @@
 //! SPEC に載るのに実行されないことがあるテストと、実行されるのに SPEC に載らないテストは、
 //! エラーにする。Rust では、`#[ignore]`、`#[cfg]`、`#[cfg_attr]` の付いたテストと `mod`、
 //! 先頭に `#![cfg]` のあるファイル。Python では、skip と xfail のマーカー、`pytestmark`、
-//! `if` や `for` や `with` の下の describe とテスト、`del` で消すか別の値を入れた `def` の名前。
+//! `if` や `for` や `with` の下の describe とテスト、`del` で消すか別の値を入れた `def` の名前、
+//! ファイルか describe の直下で呼んだ `pytest.skip()` と `pytest.importorskip()`、describe の
+//! 直下の `return`。
 //! どちらでも、`crates/leani/tests/` と `tests/` のサブディレクトリに置いたテストのファイル。
 //! テストの中で `pytest.skip()` を呼んだときは、`tests/stories.py` が実行の結果で見つける。
 //!
@@ -60,10 +62,10 @@ const HEAD: &str =
 
 # leani の性質一覧
 
-leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめているテストの
-文を並べたもの。テストはすべて `cargo nextest run` (層 kernel は `uv run pytest`)
-で実際に確かめられている。
-項目が増えたり減ったりするのは、ストーリーかテストを追加または削除したときだけ。
+`docs/stories.toml` のストーリーごとに、それを確かめているテストの文を並べたもの。
+ここに載るテストは、すべて `cargo nextest run` (層 kernel は `uv run pytest`) で実行される。
+ストーリーかテストを足すか消したとき、テストの文か場所を変えたときは、次のコマンドで
+生成し直す。
 
     cargo run -p spec
 
@@ -108,6 +110,7 @@ pub struct Story {
 /// `docs/stories.toml` の中身。書いた順に `docs/spec.md` に並べるので、`[[group]]` と `[[story]]` の
 /// 配列で書く。各ストーリーは、id が group の id の後ろに数字を続けたものになる group の下に並ぶ。
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Stories {
     pub unbuilt: Vec<String>,
     pub group: Vec<Group>,
@@ -139,7 +142,7 @@ fn text(lines: &[String], at: &str) -> Result<Option<String>, String> {
         match (line.strip_prefix("ja:"), ja) {
             (Some(_), Some(_)) => Err(format!("ja: が 2 つある: {at}")),
             (Some(text), None) => Ok((Some(text.trim().to_string()), true)),
-            (None, _) if line.starts_with("en:") => {
+            (None, _) if line.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("en:")) => {
                 Err(format!("en: の行は書かない。文は ja: の行だけに書く: {at}"))
             }
             (None, _) if after && !line.is_empty() => {
@@ -644,6 +647,9 @@ fn python_tests(text: &str, layer: &str) -> Result<Vec<Test>, String> {
         .lines()
         .try_fold(start, |scan, line| python_line(scan, line, layer))?;
     match done.doc {
+        Doc::Off if done.string.is_some() => {
+            Err(format!("三重引用符の文字列が閉じていない: {layer}"))
+        }
         Doc::Off => Ok(done.out),
         Doc::Before(w, _) => Err(no_doc(layer, &w)),
         Doc::Inside(w, _) => Err(format!(
@@ -659,6 +665,12 @@ fn no_doc(layer: &str, w: &Waiting) -> String {
         "def のすぐ後ろに、\"\"\" だけの行で始めて \"\"\" だけの行で閉じる docstring を書く: {layer} / {}",
         w.name()
     )
+}
+
+/// 行のコードの部分。`#` から後ろのコメントを外す。引用符の中の `#` は考えないので、
+/// `@story` の行、`del` の行、`return` の行のように、文字列に `#` を書かない行だけに使う。
+fn code(body: &str) -> &str {
+    body.split('#').next().unwrap_or(body).trim_end()
 }
 
 /// `def` の行がこの行で終わるか。行の後ろのコメントは見ない。
@@ -706,10 +718,10 @@ fn rebound(body: &str) -> Vec<&str> {
 
 /// `@story("J1", "E3")` の番号。番号は二重引用符の文字列で書く。
 fn story_ids(body: &str, layer: &str) -> Result<Vec<String>, String> {
-    let inside = body
+    let inside = code(body)
         .strip_prefix("@story(")
-        .and_then(|r| r.rsplit_once(')'))
-        .map_or("", |(args, _)| args);
+        .and_then(|r| r.strip_suffix(')'))
+        .unwrap_or("");
     inside
         .split(',')
         .map(str::trim)
@@ -730,6 +742,13 @@ fn python_line(mut scan: Scan, line: &str, layer: &str) -> Result<Scan, String> 
     let body = line.trim_start();
     match std::mem::replace(&mut scan.doc, Doc::Off) {
         Doc::Inside(w, lines) if quotes(body) => return finish(scan, w, &lines, layer),
+        // `ja: 文"""` のように閉じると、閉じたことに気づかずに後ろの行を docstring として読む。
+        Doc::Inside(w, _) if body.contains("\"\"\"") => {
+            return Err(format!(
+                "docstring は \"\"\" だけの行で閉じる: {layer} / {}",
+                w.name()
+            ));
+        }
         Doc::Inside(w, lines) => {
             scan.doc = Doc::Inside(w, lines.into_iter().chain([body.to_string()]).collect());
             return Ok(scan);
@@ -770,7 +789,7 @@ fn python_line(mut scan: Scan, line: &str, layer: &str) -> Result<Scan, String> 
     if body.starts_with('@') && body.contains("story(") && !body.starts_with("@story(") {
         return Err(format!("@story(...) と書く: {layer} / {body}"));
     }
-    if body.starts_with("@story") && !body.contains(')') {
+    if body.starts_with("@story") && !code(body).ends_with(')') {
         // 次の行のストーリーを読まないので、テストが SPEC に載らないか、ストーリーが減る。
         return Err(format!("@story(...) は 1 行で書く: {layer} / {body}"));
     }
@@ -789,14 +808,29 @@ fn python_line(mut scan: Scan, line: &str, layer: &str) -> Result<Scan, String> 
         scan.frames.push(Frame::new(Some(indent), Scope::Block));
         return Ok(scan);
     }
+    // `if` などのブロックは名前の範囲を作らないので、外側のブロックの名前を見る。
     let owner = scan
         .frames
         .iter()
         .rev()
-        .find(|f| f.indent.is_none_or(|at| at < indent))
+        .filter(|f| f.indent.is_none_or(|at| at < indent))
+        .find(|f| !matches!(f.scope, Scope::Block))
         .filter(|f| matches!(f.scope, Scope::Top | Scope::Describe(_)));
+    if owner.is_some() && code(body).contains("skip(") {
+        // ファイルか describe をまとめて飛ばすと、テストの結果が出ないので
+        // `tests/stories.py` も気づかない。
+        return Err(format!("実行されないことがあるテスト: {layer} / {body}"));
+    }
+    let returns = code(body) == "return" || body.starts_with("return ");
+    if returns && owner.is_some_and(|f| matches!(f.scope, Scope::Describe(_))) {
+        // pytest-describe は describe を呼んで中の関数を集めるので、return の後ろの
+        // describe とテストを集めない。
+        return Err(format!(
+            "describe の中に return を書かない: {layer} / {body}"
+        ));
+    }
     let gone = owner.and_then(|f| {
-        rebound(body)
+        rebound(code(body))
             .into_iter()
             .find(|n| f.names.iter().any(|m| m == n))
     });
@@ -1242,7 +1276,6 @@ mod tests {
             "",
             "/// 評価する",
             "/// ja: 評価する\n/// ja: 評価する",
-            "/// ja: 評価\n/// する",
             "/// ja:",
         ] {
             let text = format!(
@@ -1250,6 +1283,13 @@ mod tests {
             );
             assert!(rust(&text).is_err(), "{doc}");
         }
+        let continued =
+            "mod 式 { //! ja: 式\n/// ja: 評価\n/// する\n#[story(\"A1\")] #[test] fn 評価() {} }";
+        let got = rust(continued);
+        assert!(
+            got.as_ref().is_err_and(|e| e.contains("続きがある")),
+            "{got:?}"
+        );
         let no_mod_doc = "mod m { /// ja: 評価する\n#[story(\"A1\")] #[test] fn 評価する() {} }";
         assert!(rust(no_mod_doc).is_err());
     }
@@ -1652,17 +1692,34 @@ ja = "z"
         for doc in [
             "/// ja: 評価する\n/// en: Evaluates",
             "/// en: Evaluates\n/// ja: 評価する",
-            "/// ja: \\to の略記",
+            "/// ja: 評価する\n/// EN: Evaluates",
+            "/// ja: 評価する\n/// En: Evaluates",
         ] {
             let text = format!(
                 "mod 式 {{ //! ja: 式\n{doc}\n#[story(\"A1\")] #[test] fn 評価する() {{}} }}"
             );
-            assert!(rust(&text).is_err(), "{doc}");
+            let got = rust(&text);
+            assert!(
+                got.as_ref().is_err_and(|e| e.contains("en: の行")),
+                "{doc}: {got:?}"
+            );
         }
+        let backslash = "mod 式 { //! ja: 式\n/// ja: to の略記 \\to\n#[story(\"A1\")] #[test] fn to_の略記_to() {} }";
+        let got = rust(backslash);
+        assert!(
+            got.as_ref().is_err_and(|e| e.contains("\\ がある")),
+            "{got:?}"
+        );
         let mod_en = "mod 式 { //! ja: 式\n//! en: Expr\n/// ja: 評価する\n#[story(\"A1\")] #[test] fn 評価する() {} }";
         assert!(rust(mod_en).is_err());
         let py_en = "def describe_セル():\n    \"\"\"\n    ja: セル\n    en: Cell\n    \"\"\"\n";
         assert!(python(py_en).is_err());
+    }
+
+    #[test]
+    fn rejects_an_unknown_key_in_stories() {
+        let got = toml::from_str::<Stories>("unbuilt = []\ngroup = []\nstory = []\nen = \"x\"\n");
+        assert!(got.is_err());
     }
 
     /// group 1 つ、ストーリー 2 件 (1 件は unbuilt) と、テスト 1 件。
@@ -1835,6 +1892,42 @@ ja = "型を知りたい"
             py_test("")
         ));
         assert!(python(&param).is_err());
+        for skip in [
+            "pytest.importorskip(\"jupyter_client\")\n".to_string(),
+            "client = pytest.importorskip(\"jupyter_client\")  # 無ければ飛ばす\n".to_string(),
+            "if sys.platform == \"win32\":\n    pytest.skip(\"x\", allow_module_level=True)\n"
+                .to_string(),
+        ] {
+            let text = format!("{skip}{}", in_describe(&py_test("")));
+            let got = python(&text);
+            assert!(
+                got.as_ref()
+                    .is_err_and(|e| e.contains("実行されないことがある")),
+                "{skip}: {got:?}"
+            );
+        }
+        let describe = in_describe(&format!("    pytest.skip(\"x\")\n{}", py_test("")));
+        assert!(python(&describe).is_err(), "{describe}");
+        let in_test =
+            in_describe(&py_test("").replace("        pass\n", "        pytest.skip()\n"));
+        assert!(python(&in_test).is_ok(), "{in_test}");
+    }
+
+    #[test]
+    fn rejects_a_return_in_a_python_describe() {
+        for before in [
+            "    return\n",
+            "    if x:\n        return None  # 早く終わる\n",
+        ] {
+            let text = in_describe(&format!("{before}{}", py_test("")));
+            let got = python(&text);
+            assert!(
+                got.as_ref().is_err_and(|e| e.contains("return を書かない")),
+                "{before}: {got:?}"
+            );
+        }
+        let in_test = in_describe(&py_test("").replace("        pass\n", "        return\n"));
+        assert!(python(&in_test).is_ok(), "{in_test}");
     }
 
     #[test]
@@ -1871,6 +1964,9 @@ ja = "型を知りたい"
             "    del 実行する\n",
             "    実行する = None\n",
             "    実行する: object = None\n",
+            "    del 実行する  # 前のテスト\n",
+            "    if x:\n        del 実行する\n",
+            "    for _ in []:\n        実行する = None\n",
         ] {
             let text = in_describe(&format!("{}{after}", py_test("")));
             assert!(python(&text).is_err(), "{after}");
@@ -1899,7 +1995,12 @@ ja = "型を知りたい"
             ));
             assert!(python(&before).is_err(), "{before}");
         }
-        for story in ["@story('J1')", "@story(J1)", "@stories.story(\"J1\")"] {
+        for story in [
+            "@story('J1')",
+            "@story(J1)",
+            "@stories.story(\"J1\")",
+            "@story(\"J1\"  # )",
+        ] {
             let text = in_describe(&py_test("").replace("@story(\"J1\")", story));
             assert!(python(&text).is_err(), "{story}");
         }
@@ -1910,6 +2011,7 @@ ja = "型を知りたい"
         for body in [
             "        x = 1\n        \"\"\"\n        ja: 実行する\n        \"\"\"\n",
             "        \"\"\"ja: 実行する\"\"\"\n",
+            "        \"\"\"\n        ja: 実行する\"\"\"\n",
         ] {
             let text = in_describe(&format!(
                 "    @story(\"J1\")\n    def 実行する(kernel):\n{body}        pass\n"
@@ -1920,6 +2022,24 @@ ja = "型を知りたい"
                 "{body}: {got:?}"
             );
         }
+    }
+
+    #[test]
+    fn rejects_an_unclosed_triple_quoted_string() {
+        let text = format!("{}x = \"\"\"\n", in_describe(&py_test("")));
+        let got = python(&text);
+        assert!(
+            got.as_ref().is_err_and(|e| e.contains("閉じていない")),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn reads_a_story_line_with_a_comment() {
+        let text =
+            in_describe(&py_test("").replace("@story(\"J1\")", "@story(\"J1\", \"J2\")  # (メモ)"));
+        let got = python(&text).unwrap();
+        assert_eq!(got[0].3, ["J1", "J2"], "{got:?}");
     }
 
     #[test]

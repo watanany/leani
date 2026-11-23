@@ -2,10 +2,10 @@
 
 # leani の性質一覧
 
-leani が誰の何を助けるか (`docs/stories.toml`) に、それを確かめているテストの
-文を並べたもの。テストはすべて `cargo nextest run` (層 kernel は `uv run pytest`)
-で実際に確かめられている。
-項目が増えたり減ったりするのは、ストーリーかテストを追加または削除したときだけ。
+`docs/stories.toml` のストーリーごとに、それを確かめているテストの文を並べたもの。
+ここに載るテストは、すべて `cargo nextest run` (層 kernel は `uv run pytest`) で実行される。
+ストーリーかテストを足すか消したとき、テストの文か場所を変えたときは、次のコマンドで
+生成し直す。
 
     cargo run -p spec
 
