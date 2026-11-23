@@ -3,14 +3,18 @@
 //! Lean のバージョンを決め、エンジン (leanprover-community/repl) を clone してビルドし、
 //! lake の環境変数を用意する。外部コマンドは `Ctx` の PATH で探し、進み具合の表示は
 //! 引数の `out` に書く。テストでは `out` を文字列にして受け取る。
+//!
+//! 起動した子プロセスのグループは `ctx.groups` に記録し、leani が SIGHUP か
+//! SIGTERM で終わるときに `kill_tracked` で止める。エンジンも同じ一覧に記録する。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::Ordering;
+use std::sync::{MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -96,9 +100,12 @@ fn run(
         });
     }
     let mut child = cmd.spawn().map_err(Stopped::Spawn)?;
+    track(ctx, &child);
     let stdout = child.stdout.take().map(drain);
     let stderr = child.stderr.take().map(drain);
-    let status = wait(ctx, &mut child, timeout)?;
+    let status = wait(ctx, &mut child, timeout);
+    untrack(ctx, &child);
+    let status = status?;
     Ok(Finished {
         status,
         stdout: stdout.map(collect).unwrap_or_default(),
@@ -150,6 +157,30 @@ fn kill_group(child: &mut Child) {
     if group.is_err() {
         let _ = child.kill();
     }
+}
+
+/// 別のセッションで起動した子プロセスのグループを、leani が終わるときに止める
+/// 一覧 (`ctx.groups`) に足す。子プロセスはグループを作るので、番号は pid と同じ。
+pub(crate) fn track(ctx: &Ctx, child: &Child) {
+    groups(ctx).insert(child.id().cast_signed());
+}
+
+/// 回収した子プロセスのグループを、止める一覧から消す。消さないと、同じ番号を
+/// あとで別のプロセスが使ったときに、そのプロセスを止めてしまう。
+pub(crate) fn untrack(ctx: &Ctx, child: &Child) {
+    groups(ctx).remove(&child.id().cast_signed());
+}
+
+/// 止める一覧にあるグループを、すべて SIGKILL で止める。SIGHUP か SIGTERM を
+/// 受けた bin が、終わる前に呼ぶ。
+pub fn kill_tracked(ctx: &Ctx) {
+    for &g in groups(ctx).iter() {
+        let _ = killpg(Pid::from_raw(g), Signal::SIGKILL);
+    }
+}
+
+fn groups(ctx: &Ctx) -> MutexGuard<'_, BTreeSet<i32>> {
+    ctx.groups.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn secs(d: Duration) -> u64 {

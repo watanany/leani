@@ -21,7 +21,7 @@ use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::{Pid, getpgid};
 
-use crate::boot::{ensure_engine, lake_env, toolchain};
+use crate::boot::{ensure_engine, lake_env, toolchain, track, untrack};
 
 /// 応答を待つときに、Ctrl-C とプロセスの終了を確かめる間隔。
 const POLL: Duration = Duration::from_millis(250);
@@ -302,24 +302,27 @@ impl Engine {
         unsafe {
             cmd.pre_exec(|| nix::unistd::setsid().map(|_| ()).map_err(io::Error::from));
         }
-        self.proc = Some(cmd.spawn().map_err(|e| EngineFault::Io(e.to_string()))?);
+        let proc = cmd.spawn().map_err(|e| EngineFault::Io(e.to_string()))?;
+        track(&self.ctx, &proc);
+        self.proc = Some(proc);
         Ok(())
     }
 
-    /// プロセスグループごと SIGKILL で止めて、回収する。
+    /// プロセスグループごと SIGKILL で止めて、回収する。leani が終わるときに止める
+    /// 一覧からも消す。
     pub fn kill(&mut self) {
         let Some(p) = self.proc.as_mut() else {
             return;
         };
-        if !matches!(p.try_wait(), Ok(None)) {
-            return;
+        if matches!(p.try_wait(), Ok(None)) {
+            let pid = Pid::from_raw(p.id().cast_signed());
+            let group = getpgid(Some(pid)).and_then(|g| killpg(g, Signal::SIGKILL));
+            if group.is_err() {
+                let _ = p.kill();
+            }
+            let _ = reap(p, REAP);
         }
-        let pid = Pid::from_raw(p.id().cast_signed());
-        let group = getpgid(Some(pid)).and_then(|g| killpg(g, Signal::SIGKILL));
-        if group.is_err() {
-            let _ = p.kill();
-        }
-        let _ = reap(p, REAP);
+        untrack(&self.ctx, p);
     }
 
     // -- プロトコル -------------------------------------------------------------

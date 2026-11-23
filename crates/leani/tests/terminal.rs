@@ -6,7 +6,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::pty::{PROMPT, Terminal, WIDE_PROMPT, piped, shows};
+use common::pty::{PROMPT, Terminal, WIDE_PROMPT, piped, shows, spawn_piped};
 use story::story;
 
 mod 行編集 {
@@ -351,5 +351,90 @@ mod 端末でない入力 {
         std::fs::write(&path, "def given := 12\n").expect("write");
         let out = piped(b"given + 1\n", dir.path(), &[&path.to_string_lossy()]);
         assert!(out.contains("13"), "{out}");
+    }
+}
+
+mod 計算中に_leani_を止めるシグナル {
+    //! ja: 計算中に leani を止めるシグナル
+    //!
+    //! エンジンは Ctrl-C が届かないように別のセッションで動くので、端末を閉じても
+    //! SIGHUP はエンジンに届かない。計算中のエンジンは stdin が閉じたことにも
+    //! 気づかないので、leani が止めないと残り続ける。
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Command;
+    use std::sync::mpsc;
+    use std::thread;
+
+    use nix::sys::signal::{Signal, kill, killpg};
+    use nix::unistd::Pid;
+
+    use super::*;
+
+    /// ja: SIGTERM を受けると、終了し、計算中のエンジンのプロセスを残さない
+    #[story("F5")]
+    #[test]
+    fn sigterm_を受けると_終了し_計算中のエンジンのプロセスを残さない() {
+        assert_stops_engine(Signal::SIGTERM);
+    }
+
+    /// ja: SIGHUP を受けると、終了し、計算中のエンジンのプロセスを残さない
+    #[story("F5")]
+    #[test]
+    fn sighup_を受けると_終了し_計算中のエンジンのプロセスを残さない() {
+        assert_stops_engine(Signal::SIGHUP);
+    }
+
+    /// 終わらない `#eval` を実行させてから `leani` に `sig` を送り、エンジンの
+    /// プロセスグループが無くなることを確かめる。
+    fn assert_stops_engine(sig: Signal) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut leani = spawn_piped(dir.path(), &[]);
+        let mut stdin = leani.stdin.take().expect("stdin");
+        let stdout = leani.stdout.take().expect("stdout");
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                let _ = tx.send(line);
+            }
+        });
+        // 先に結果の出る式を実行して、エンジンが動いていることを確かめる。端末で
+        // ないときも、結果はプロンプトと同じ行に出る。
+        stdin.write_all(b"#eval 40 + 2\n\n").expect("write");
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !rx
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .expect("40 + 2 の結果が出ない")
+            .ends_with("> 42")
+        {}
+        stdin
+            .write_all(b"partial def spin (n : Nat) : Nat := spin (n + 1)\n\n#eval spin 0\n\n")
+            .expect("write");
+        thread::sleep(Duration::from_secs(1));
+        let group = engine_group(leani.id());
+        kill(Pid::from_raw(leani.id().cast_signed()), sig).expect("kill");
+        leani.wait().expect("wait");
+        let left = (0..100).all(|_| {
+            thread::sleep(Duration::from_millis(100));
+            killpg(group, None).is_ok()
+        });
+        // 残ったプロセスは、確かめたあとで止める。
+        let _ = killpg(group, Signal::SIGKILL);
+        assert!(!left, "エンジンのプロセスグループ {group} が残っている");
+    }
+
+    /// `leani` の子プロセスのうち、エンジンのプロセスグループ。エンジンは別の
+    /// セッションで動くので、グループの番号は子プロセスの pid と同じになる。
+    fn engine_group(leani: u32) -> Pid {
+        let out = Command::new("pgrep")
+            .args(["-P", &leani.to_string()])
+            .output()
+            .expect("pgrep");
+        let pids = String::from_utf8_lossy(&out.stdout);
+        let pid = pids
+            .lines()
+            .next()
+            .and_then(|l| l.trim().parse::<i32>().ok())
+            .expect("エンジンのプロセスが無い");
+        Pid::from_raw(pid)
     }
 }

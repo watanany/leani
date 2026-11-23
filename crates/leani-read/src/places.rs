@@ -5,9 +5,10 @@
 //! 同じプロセスの中で並列に動くので、プロセス全体の状態を書き換えると、ほかのテストの
 //! 結果が変わってしまうためである。
 
+use std::collections::BTreeSet;
 use std::io::IsTerminal;
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub const PROMPT: &str = "λ> ";
@@ -46,7 +47,7 @@ pub const LOOGLE: &str = "https://loogle.lean-lang.org/json";
 // 20 秒近くかかる。短くすると、結果が返るはずの検索まで打ち切ってしまう。
 pub const LOOGLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 起動時に決まる値。作ったあとは変えない (中断のフラグだけは別)。
+/// 起動時に決まる値。作ったあとは変えない (中断のフラグと子プロセスのグループだけは別)。
 #[derive(Clone, Debug)]
 pub struct Ctx {
     pub home: String,
@@ -83,6 +84,11 @@ pub struct Ctx {
     /// Ctrl-C で立つ。SIGINT のハンドラは bin だけが登録する。確かめた箇所で
     /// `swap(false)` で読んで消す。
     pub interrupted: Arc<AtomicBool>,
+    /// leani が起動した子プロセスのグループの番号。起動した箇所が足し、回収した
+    /// 箇所が消す。SIGHUP か SIGTERM を受けたときに、bin がここにあるグループを
+    /// 止める。子プロセスは別のセッションで動くので、端末を閉じても SIGHUP が
+    /// 届かない。
+    pub groups: Arc<Mutex<BTreeSet<i32>>>,
 }
 
 impl Ctx {
@@ -117,6 +123,7 @@ impl Ctx {
             stdin_tty: tty,
             color: tty || set("FORCE_COLOR"),
             interrupted: Arc::new(AtomicBool::new(false)),
+            groups: Arc::new(Mutex::new(BTreeSet::new())),
             home,
         }
     }

@@ -380,16 +380,9 @@ pub fn shows(out: &str, value: &str) -> bool {
 /// 端末が無いときの処理を確認するためのもの。読めないバイトの扱いはここでしか
 /// 確認できない。`dir` を状態のディレクトリにする。
 pub fn piped(src: &[u8], dir: &Path, args: &[&str]) -> String {
-    fs::write(dir.join("config.toml"), CONFIG).expect("write config");
     let (mut out, into) = std::io::pipe().expect("pipe");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_leani"));
-    cmd.args(args)
-        .envs(leani_env(dir))
-        .env("LEANI_HISTORY", dir.join("history"))
-        .env_remove("LEANI_ENGINE")
-        .env_remove("LEANI_NO_SETUP")
-        .current_dir(dir)
-        .stdin(Stdio::piped())
+    let mut cmd = command(dir, args);
+    cmd.stdin(Stdio::piped())
         .stdout(into.try_clone().expect("pipe"))
         .stderr(into);
     let mut child = cmd.spawn().expect("spawn");
@@ -405,4 +398,29 @@ pub fn piped(src: &[u8], dir: &Path, args: &[&str]) -> String {
     writer.join().expect("writer");
     child.wait().expect("wait");
     String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// stdin と stdout をパイプにして `leani` を起動し、終わるのを待たずに返す。
+///
+/// 実行の途中で `leani` にシグナルを送るテストのためのもの。stderr は捨てる。
+pub fn spawn_piped(dir: &Path, args: &[&str]) -> std::process::Child {
+    command(dir, args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn")
+}
+
+/// `dir` を状態のディレクトリにして `leani` を起動するコマンド。
+fn command(dir: &Path, args: &[&str]) -> Command {
+    fs::write(dir.join("config.toml"), CONFIG).expect("write config");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_leani"));
+    cmd.args(args)
+        .envs(leani_env(dir))
+        .env("LEANI_HISTORY", dir.join("history"))
+        .env_remove("LEANI_ENGINE")
+        .env_remove("LEANI_NO_SETUP")
+        .current_dir(dir);
+    cmd
 }
