@@ -30,8 +30,8 @@ pub struct Sandbox {
     pub dir: tempfile::TempDir,
 }
 
-/// 環境変数は PATH と HOME などプロセスのものを使い、設定、履歴、init だけを
-/// 一時ディレクトリに向ける。環境は core (既定) と wide の 2 つ。
+/// 環境変数は PATH と HOME などプロセスのものを使い、設定と履歴だけを一時
+/// ディレクトリに向け、init は使わない。環境は core (既定) と wide の 2 つ。
 ///
 /// `Ctx` は値を持つだけで、プロセスの環境変数は書き換えない。そのため、テストごとに
 /// 別の `Ctx` を作れる。
@@ -45,7 +45,7 @@ pub fn sandbox() -> Sandbox {
     .expect("write config");
     let at = |p: &Path| p.to_string_lossy().into_owned();
     let vars = [
-        ("LEANI_INIT", at(&dir.path().join("no-such-init.lean"))),
+        ("LEANI_INIT", String::new()),
         ("LEANI_HISTORY", at(&dir.path().join("history"))),
         ("LEANI_CONFIG", at(&config)),
     ];

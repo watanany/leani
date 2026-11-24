@@ -9,7 +9,7 @@
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 576 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 578 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -612,6 +612,8 @@
 - init ファイルの中身から import の行を取り除いて返す (parsing / 起動前の準備)
 - import の行があるファイルだけを import を含むと判定し、コメントの中の import は見ない (parsing / 起動前の準備)
 - LEANI_INIT にディレクトリを指定して leani を実行すると、init ファイルが読めないと表示する (parsing / 起動)
+- LEANI_INIT に無いファイルを指定して leani を実行すると、init ファイルが無いと表示する (parsing / 起動)
+- LEANI_INIT を指定せずに、決まった場所に init ファイルが無いまま leani を実行すると、init ファイルについて表示せずに入力を評価する (parsing / 起動)
 
 ### G3 Lake プロジェクト無しで、バージョンごとのエンジンを leani に用意してほしい
 
@@ -715,6 +717,7 @@
 - TOML として読めない lakefile.toml からは、空を返す (parsing / Lake プロジェクトの判定)
 - leani を実行してエンジンが起動しなければ、起動しなかったと表示して exit 1 で終わる (parsing / 起動)
 - 設定ファイルを読めないか起動できない理由があれば、起動せずに理由を表示して exit 1 で終わる (parsing / 起動)
+- LEANI_INIT に無いファイルを指定して leani を実行すると、init ファイルが無いと表示する (parsing / 起動)
 
 ### G5 環境を設定ファイルに複数書いて、名前で選んで切り替えたい (-e / :env)
 

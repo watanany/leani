@@ -60,6 +60,9 @@ pub struct Ctx {
     pub config: String,
     pub hist: String,
     pub init: String,
+    /// LEANI_INIT で init ファイルを指定したか。指定したファイルが無いときだけ知らせる。
+    /// 決まった場所に init ファイルを置かないのは、init を使わないというだけである。
+    pub init_given: bool,
     /// leani が書き込むファイルの置き場所 (`XDG_STATE_HOME/leani`)。
     pub state: String,
     pub engine_cache: String,
@@ -95,6 +98,7 @@ impl Ctx {
     ///
     /// Python 版の `environ.get(k, default)` と同じく、空文字列の環境変数は「設定済み」と
     /// 見なす。LEANI_NO_SETUP と FORCE_COLOR だけは、空文字列なら設定していないと見なす。
+    /// LEANI_INIT を空文字列にすると、init を使わない。
     pub fn new(var: impl Fn(&str) -> Option<String>, cwd: &str, tty: bool) -> Ctx {
         let home = var("HOME").unwrap_or_default();
         // XDG_CONFIG_HOME、XDG_STATE_HOME、MANPAGER、PAGER は、空なら設定していないものとして扱う。
@@ -111,6 +115,7 @@ impl Ctx {
                 .unwrap_or_else(|| format!("{config_home}/leani/config.toml")),
             hist: var("LEANI_HISTORY").unwrap_or_else(|| format!("{state}/history")),
             init: var("LEANI_INIT").unwrap_or_else(|| format!("{config_home}/leani/init.lean")),
+            init_given: set("LEANI_INIT"),
             engine_cache: format!("{state}/engine"),
             state,
             engine: var("LEANI_ENGINE"),

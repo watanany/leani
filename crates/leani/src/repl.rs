@@ -246,8 +246,14 @@ impl Repl {
     /// 起動した直後にすることを行う。init を実行し、`preload` があれば `:l` する。
     fn begin(&mut self, preload: Option<&str>) {
         // ディレクトリのように読めないものがあれば、`apply_init` が読めないと表示する。
+        // LEANI_INIT で指定したファイルが無いときは、パスの書き間違いに気づけるように
+        // 知らせる。
         if Path::new(&self.ctx.init).exists() {
             self.apply_init();
+        } else if self.ctx.init_given {
+            let init = &self.ctx.init;
+            self.out
+                .fail(&self.style.red(&format!("init ファイルが無い: {init}")));
         }
         if let Some(path) = preload {
             self.load(path, true);

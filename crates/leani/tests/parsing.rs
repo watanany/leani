@@ -4231,7 +4231,8 @@ mod 起動 {
         }
     }
 
-    /// 環境変数を vars だけにした `leani`。設定、履歴、init、state は dir の下に向ける。
+    /// 環境変数を vars だけにした `leani`。設定、履歴、state は dir の下に向け、init は
+    /// 使わない。
     fn isolated(dir: &Path, vars: &[(&str, &str)]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_leani"));
         cmd.env_clear()
@@ -4239,19 +4240,19 @@ mod 起動 {
             .env("XDG_STATE_HOME", dir.join("state"))
             .env("LEANI_CONFIG", dir.join("config.toml"))
             .env("LEANI_HISTORY", dir.join("history"))
-            .env("LEANI_INIT", dir.join("no-such-init.lean"))
+            .env("LEANI_INIT", "")
             .envs(vars.iter().copied())
             .current_dir(dir);
         cmd
     }
 
     /// 本物のエンジンを使う `leani`。PATH と HOME はプロセスのものを使い、設定、
-    /// 履歴、init だけを dir の下に向ける (engine.rs の sandbox と同じ)。
+    /// 履歴だけを dir の下に向け、init は使わない (engine.rs の sandbox と同じ)。
     fn real(dir: &Path) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_leani"));
         cmd.env("LEANI_CONFIG", dir.join("config.toml"))
             .env("LEANI_HISTORY", dir.join("history"))
-            .env("LEANI_INIT", dir.join("no-such-init.lean"))
+            .env("LEANI_INIT", "")
             .env_remove("LEANI_ENGINE")
             .env_remove("LEANI_NO_SETUP")
             .current_dir(dir);
@@ -4458,6 +4459,46 @@ mod 起動 {
         let all = format!("{}{}", got.out, got.err);
         assert!(
             all.contains(&format!("{} が読めない", init.display())),
+            "{all}"
+        );
+    }
+
+    /// ja: LEANI_INIT に無いファイルを指定して leani を実行すると、init ファイルが無いと表示する
+    #[story("G2", "G4")]
+    #[test]
+    fn leani_init_に無いファイルを指定して_leani_を実行すると_init_ファイルが無いと表示する() {
+        let dir = tmp();
+        config(dir.path(), NO_ENGINE);
+        let init = dir.path().join("missing.lean");
+
+        let got = run(real(dir.path()).env("LEANI_INIT", &init), "");
+
+        let all = format!("{}{}", got.out, got.err);
+        assert!(
+            all.contains(&format!("init ファイルが無い: {}", init.display())),
+            "{all}"
+        );
+    }
+
+    /// ja: LEANI_INIT を指定せずに、決まった場所に init ファイルが無いまま leani を実行すると、init ファイルについて表示せずに入力を評価する
+    #[story("G2")]
+    #[test]
+    fn leani_init_を指定せずに_決まった場所に_init_ファイルが無いまま_leani_を実行すると_init_ファイルについて表示せずに入力を評価する()
+     {
+        let dir = tmp();
+        config(dir.path(), NO_ENGINE);
+
+        let got = run(
+            real(dir.path())
+                .env_remove("LEANI_INIT")
+                .env("XDG_CONFIG_HOME", dir.path()),
+            "1 + 1\n",
+        );
+
+        let all = format!("{}{}", got.out, got.err);
+        assert!(!all.contains("init"), "{all}");
+        assert!(
+            got.out.lines().any(|l| l.trim_start_matches("λ> ") == "2"),
             "{all}"
         );
     }

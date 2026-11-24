@@ -38,7 +38,7 @@ static ESC_TAIL: LazyLock<Regex> =
 
 const CONFIG: &str = "default = \"core\"\n\n[env.core]\nimports = []\n\n[env.wide]\nimports = [\"Lean.Elab.Frontend\"]\nprompt = \"λ+> \"\n";
 
-/// 設定、履歴、init を置く一時ディレクトリを作る。`leani` はここから起動する。
+/// 設定と履歴を置く一時ディレクトリを作る。`leani` はここから起動する。
 /// lakefile の無いディレクトリから起動して、cwd に依存しないことも確認する。
 pub fn state_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -49,7 +49,7 @@ pub fn state_dir() -> tempfile::TempDir {
 fn leani_env(dir: &Path) -> [(&'static str, PathBuf); 2] {
     [
         ("LEANI_CONFIG", dir.join("config.toml")),
-        ("LEANI_INIT", dir.join("no-such-init.lean")),
+        ("LEANI_INIT", PathBuf::new()),
     ]
 }
 

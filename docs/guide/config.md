@@ -66,18 +66,18 @@ leani は、この行のあるファイルを `:l` したときは、init の宣
 
 ## 環境変数
 
-| 環境変数         | 説明                                                           |
-| ---------------- | -------------------------------------------------------------- |
-| `LEANI_CONFIG`   | 設定ファイルのパス                                             |
-| `LEANI_INIT`     | init ファイルのパス                                            |
-| `LEANI_HISTORY`  | 履歴ファイルのパス                                             |
-| `LEANI_ENGINE`   | 自分でビルドしたエンジンのディレクトリ                         |
-| `LEANI_NO_SETUP` | 空でない値にすると、エンジンを自動でビルドしない               |
-| `LEANI_LOOGLE`   | `:loogle` が問い合わせる URL                                   |
-| `MANPAGER`       | `:abbrev` の一覧を表示する pager。無ければ `PAGER` を使う      |
-| `PAGER`          | `MANPAGER` が無いときの pager。どちらも無ければ `less` を使う  |
-| `FORCE_COLOR`    | 空でない値にすると、端末でなくても色を付ける。`0` でも付ける   |
-| `NO_COLOR`       | 空でない値にすると、端末でも色を付けない。`FORCE_COLOR` が優先 |
+| 環境変数         | 説明                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `LEANI_CONFIG`   | 設定ファイルのパス                                                                    |
+| `LEANI_INIT`     | init ファイルのパス。空にすると init を使わない。指定したファイルが無いときは知らせる |
+| `LEANI_HISTORY`  | 履歴ファイルのパス                                                                    |
+| `LEANI_ENGINE`   | 自分でビルドしたエンジンのディレクトリ                                                |
+| `LEANI_NO_SETUP` | 空でない値にすると、エンジンを自動でビルドしない                                      |
+| `LEANI_LOOGLE`   | `:loogle` が問い合わせる URL                                                          |
+| `MANPAGER`       | `:abbrev` の一覧を表示する pager。無ければ `PAGER` を使う                             |
+| `PAGER`          | `MANPAGER` が無いときの pager。どちらも無ければ `less` を使う                         |
+| `FORCE_COLOR`    | 空でない値にすると、端末でなくても色を付ける。`0` でも付ける                          |
+| `NO_COLOR`       | 空でない値にすると、端末でも色を付けない。`FORCE_COLOR` が優先                        |
 
 `MANPAGER`、`PAGER`、`XDG_CONFIG_HOME`、`XDG_STATE_HOME` は、空なら設定していないものとして扱う。
 
