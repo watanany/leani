@@ -190,6 +190,16 @@ Python 版でこの値をそのまま受け取ると、文字列の 1 文字ず�
 
 代わりに、leani は起動する前に設定の型を確認し、間違っているキーの場所をエラーに表示する。
 
+### 不採用: lakefile のすべての `lean_lib` を import する
+
+設定に環境が無いとき、カレントディレクトリの Lake プロジェクトの lakefile にあるすべての `lean_lib` を import する方法もある。
+しかし、default target でない lib (テスト用の lib など) は `lake build` でビルドされないので、import に失敗して leani が起動しない。
+`globs` だけを持つ lib では、lib の名前のモジュールが無いこともある。
+
+代わりに、leani は default target の `lean_lib` だけを import する。
+default target の `lean_lib` が無ければ、すべての `lean_lib` を import する。
+`lake new` のひな形は default target が `lean_exe` だけで、`lean_lib` はその exe が import するのでビルドされる。
+
 ### 不採用: `:env` で準備を済ませる前に今のエンジンを終了する
 
 `:env <name>` を実行したら、まず今のエンジンを終了してから、切り替え先の準備 (Lean のバージョンの決定、エンジンの用意、`lake env` の実行) をする方法もある。

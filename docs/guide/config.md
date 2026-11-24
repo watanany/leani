@@ -43,7 +43,8 @@ prompt = "λ∀> "
 `-p` と `project` には、lakefile のあるディレクトリを指定する。lakefile が無ければ、leani は起動しない。
 `-p ""` を付けると、Lake プロジェクトを使わずに起動する。
 何も付けなければ `default` の環境で起動する。
-`default` が無ければ、leani はカレントディレクトリを含む Lake プロジェクトで起動し、lakefile の `lean_lib` を import する。
+`default` が無ければ、leani はカレントディレクトリを含む Lake プロジェクトで起動し、lakefile の default target の `lean_lib` を import する。
+default target の `lean_lib` が無ければ、すべての `lean_lib` を import する。
 Lake プロジェクトの外では、Lean 本体だけで起動する。
 REPL の中では `:env <名前>` で環境を切り替えられる。
 

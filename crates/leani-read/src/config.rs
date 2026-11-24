@@ -225,38 +225,69 @@ pub fn lake_root(start: &str) -> Option<String> {
         .map(|d| d.to_string_lossy().into_owned())
 }
 
-/// lakefile が公開しているライブラリ名。設定が無いときの import 候補。
+/// lakefile の lean_lib のうち、設定が無いときに import するものの名前。
+///
+/// default target の lean_lib だけを返す。default target でない lib (テスト用の lib
+/// など) は `lake build` でビルドされないので、import すると起動に失敗する。
+/// default target の lean_lib が無ければ、すべての lean_lib を返す。`lake new` の
+/// ひな形は default target が lean_exe だけで、lib はその exe が import するので
+/// ビルドされる。
 pub fn lake_libs(project: &str) -> Vec<String> {
     let toml = format!("{project}/lakefile.toml");
-    if Path::new(&toml).is_file() {
+    let libs = if Path::new(&toml).is_file() {
         toml_libs(&toml)
     } else {
         lean_libs(&format!("{project}/lakefile.lean"))
+    };
+    let defaults: Vec<String> = libs
+        .iter()
+        .filter(|(_, default)| *default)
+        .map(|(name, _)| name.clone())
+        .collect();
+    if defaults.is_empty() {
+        libs.into_iter().map(|(name, _)| name).collect()
+    } else {
+        defaults
     }
 }
 
-/// lakefile.toml の lean_lib の名前。読めなければ空。
-pub fn toml_libs(path: &str) -> Vec<String> {
+/// lakefile.toml の lean_lib の名前と、`defaultTargets` にあるか。読めなければ空。
+pub fn toml_libs(path: &str) -> Vec<(String, bool)> {
     let data = read_text(path).and_then(|text| text.parse::<Table>().ok());
+    let targets: Vec<&str> = data
+        .as_ref()
+        .and_then(|d| d.get("defaultTargets"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     let libs = data
         .as_ref()
         .and_then(|d| d.get("lean_lib"))
         .and_then(Value::as_array);
     libs.into_iter()
         .flatten()
-        .filter_map(|lib| lib.get("name").and_then(Value::as_str).map(String::from))
+        .filter_map(|lib| lib.get("name").and_then(Value::as_str))
+        .map(|name| (name.to_string(), targets.contains(&name)))
         .collect()
 }
 
-static LEAN_LIB: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^\s*lean_lib\s+«?([A-Za-z0-9_.']+)»?").expect("LEAN_LIB"));
+// `@[default_target]` は `lean_lib` と同じ行にも、前の行にも書ける。
+static LEAN_LIB: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^\s*(@\[\s*default_target\s*\]\s*)?lean_lib\s+«?([A-Za-z0-9_.']+)»?")
+        .expect("LEAN_LIB")
+});
 
-/// lakefile.lean の lean_lib の名前。読めなければ空。
-pub fn lean_libs(path: &str) -> Vec<String> {
+/// lakefile.lean の lean_lib の名前と、`@[default_target]` を付けたか。読めなければ空。
+pub fn lean_libs(path: &str) -> Vec<(String, bool)> {
     let text = read_text(path).unwrap_or_default();
     LEAN_LIB
         .captures_iter(&text)
-        .filter_map(|m| m.get(1).map(|g| g.as_str().to_string()))
+        .filter_map(|m| {
+            m.get(2)
+                .map(|g| (g.as_str().to_string(), m.get(1).is_some()))
+        })
         .collect()
 }
 
@@ -436,7 +467,7 @@ fn in_config_dir(ctx: &Ctx, path: Option<String>) -> Option<String> {
 
 /// 名前で環境を選ばないときに推測する。-e も default も無いときと、-e を付けずに
 /// -p か -i を付けたときに使う。-p が無ければ、カレントディレクトリから lakefile を
-/// 持つ親ディレクトリを探す。-i が無ければ、その lean_lib を import する。
+/// 持つ親ディレクトリを探す。-i が無ければ、その lean_lib を import する (`lake_libs`)。
 /// Lake プロジェクトの外なら Lean 本体だけで起動する。
 pub fn guess_env(
     ctx: &Ctx,

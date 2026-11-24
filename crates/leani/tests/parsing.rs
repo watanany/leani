@@ -4035,22 +4035,66 @@ mod lake_プロジェクトの判定 {
         assert_eq!(config::lake_root(&path_str(dir.path())), None);
     }
 
-    /// ja: lakefile.toml から lean_lib の名前を返す
+    /// ja: defaultTargets の無い lakefile.toml からは、すべての lean_lib の名前を返す
     #[story("G6")]
     #[test]
-    fn lakefile_toml_から_lean_lib_の名前を返す() {
+    fn defaulttargets_の無い_lakefile_toml_からは_すべての_lean_lib_の名前を返す() {
         let dir = tmp();
         let text = "name = \"p\"\n[[lean_lib]]\nname = \"Foo\"\n[[lean_lib]]\nname = \"Bar\"\n";
         assert_eq!(libs(dir.path(), "lakefile.toml", text), ["Foo", "Bar"]);
     }
 
-    /// ja: lakefile.lean から lean_lib の名前を返す
+    /// ja: default_target の無い lakefile.lean からは、すべての lean_lib の名前を返す
     #[story("G6")]
     #[test]
-    fn lakefile_lean_から_lean_lib_の名前を返す() {
+    fn default_target_の無い_lakefile_lean_からは_すべての_lean_lib_の名前を返す() {
         let dir = tmp();
         let text = "import Lake\nopen Lake DSL\n\nlean_lib Foo where\nlean_lib «Bar.Baz»\n";
         assert_eq!(libs(dir.path(), "lakefile.lean", text), ["Foo", "Bar.Baz"]);
+    }
+
+    /// ja: lakefile.toml からは、defaultTargets にある lean_lib の名前だけを返す
+    #[story("G6")]
+    #[test]
+    fn lakefile_toml_からは_defaulttargets_にある_lean_lib_の名前だけを返す() {
+        let dir = tmp();
+        let text = "name = \"p\"\ndefaultTargets = [\"Foo\"]\n\
+                    [[lean_lib]]\nname = \"Foo\"\n\
+                    [[lean_lib]]\nname = \"Tests\"\nglobs = [\"Tests.+\"]\n";
+        assert_eq!(libs(dir.path(), "lakefile.toml", text), ["Foo"]);
+    }
+
+    /// ja: lakefile.lean からは、1 行か 2 行で @[default_target] を付けた lean_lib の名前だけを返す
+    #[story("G6")]
+    #[test]
+    fn lakefile_lean_からは_1_行か_2_行で_default_target_を付けた_lean_lib_の名前だけを返す() {
+        let dir = tmp();
+        let text = "import Lake\nopen Lake DSL\n\n\
+                    @[default_target] lean_lib Foo where\n\
+                    @[default_target]\nlean_lib «Bar.Baz»\n\
+                    lean_lib Tests where\n  globs := #[.submodules `Tests]\n";
+        assert_eq!(libs(dir.path(), "lakefile.lean", text), ["Foo", "Bar.Baz"]);
+    }
+
+    /// ja: default target が lean_exe だけの lakefile からは、すべての lean_lib の名前を返す
+    #[story("G6")]
+    #[test]
+    fn default_target_が_lean_exe_だけの_lakefile_からは_すべての_lean_lib_の名前を返す() {
+        let dir = tmp();
+        // lake new のひな形。exe が lib を import するので、lib もビルドされる。
+        let toml = "name = \"foo\"\ndefaultTargets = [\"foo\"]\n\
+                    [[lean_lib]]\nname = \"Foo\"\n\
+                    [[lean_exe]]\nname = \"foo\"\nroot = \"Main\"\n";
+        let lean = "import Lake\nopen Lake DSL\n\n\
+                    lean_lib Foo where\n\n\
+                    @[default_target]\nlean_exe foo where\n  root := `Main\n";
+        assert_eq!(
+            (
+                libs(dir.path(), "lakefile.toml", toml),
+                libs(tmp().path(), "lakefile.lean", lean)
+            ),
+            (vec!["Foo".to_string()], vec!["Foo".to_string()])
+        );
     }
 
     /// ja: TOML として読めない lakefile.toml からは、空を返す

@@ -9,7 +9,7 @@
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 580 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 583 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -781,8 +781,11 @@
 - lake env の結果を保存できなければ、保存できなかったと知らせて一時ファイルを残さない (parsing / lake env の取得)
 - サブディレクトリから探すと、lakefile のある親ディレクトリを返す (parsing / Lake プロジェクトの判定)
 - lakefile が無ければ None を返す (parsing / Lake プロジェクトの判定)
-- lakefile.toml から lean_lib の名前を返す (parsing / Lake プロジェクトの判定)
-- lakefile.lean から lean_lib の名前を返す (parsing / Lake プロジェクトの判定)
+- defaultTargets の無い lakefile.toml からは、すべての lean_lib の名前を返す (parsing / Lake プロジェクトの判定)
+- default_target の無い lakefile.lean からは、すべての lean_lib の名前を返す (parsing / Lake プロジェクトの判定)
+- lakefile.toml からは、defaultTargets にある lean_lib の名前だけを返す (parsing / Lake プロジェクトの判定)
+- lakefile.lean からは、1 行か 2 行で @[default_target] を付けた lean_lib の名前だけを返す (parsing / Lake プロジェクトの判定)
+- default target が lean_exe だけの lakefile からは、すべての lean_lib の名前を返す (parsing / Lake プロジェクトの判定)
 - TOML として読めない lakefile.toml からは、空を返す (parsing / Lake プロジェクトの判定)
 - 設定が無ければ、上にある Lake プロジェクトのディレクトリ名と lean_lib で環境を作る (parsing / Lake プロジェクトの判定)
 - -p のパスの書き方によらず、プロジェクトのディレクトリ名を環境の名前にする (parsing / Lake プロジェクトの判定)
