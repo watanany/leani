@@ -3223,8 +3223,8 @@ mod 定理検索 {
     }
 }
 
-mod 性質一覧 {
-    //! ja: 性質一覧
+mod docs_spec_md_との対応 {
+    //! ja: docs/spec.md との対応
     //!
     //! docs/spec.md は、テストの doc の ja: の文から生成する (crates/spec)。
     //! 手で書き足す場所を作らない代わりに、生成し忘れをこのテストで検出する。
@@ -3585,8 +3585,8 @@ mod git_を動かす前に確かめる_リポジトリの_config {
     }
 }
 
-mod 枝を切る前の確かめ {
-    //! ja: 枝を切る前の確かめ
+mod 枝を切る前の確認 {
+    //! ja: 枝を切る前の確認
     //!
     //! `just start` が、`git switch -c` の前に `dev-checks can-start` で確かめる。
     //! 引数は今の枝の名前である。
@@ -3625,8 +3625,8 @@ mod 枝を切る前の確かめ {
     }
 }
 
-mod merge_する前の確かめ {
-    //! ja: merge する前の確かめ
+mod merge_する前の確認 {
+    //! ja: merge する前の確認
     //!
     //! `just finish` が、`just check` の前と後に `dev-checks can-finish` で確かめる。
     //! 後では、`just check` の前に記録した commit を渡し、途中で commit が増えていないことを確かめる。
@@ -3739,8 +3739,8 @@ mod merge_する前の確かめ {
     }
 }
 
-mod commit_の件名の確かめ {
-    //! ja: commit の件名の確かめ
+mod commit_の件名の確認 {
+    //! ja: commit の件名の確認
     //!
     //! `dev-checks can-finish` が、main-rs から足した commit のメッセージ
     //! (`git log --format=%x00%B`) を読み、1 行目の件名を確かめる。
@@ -3827,8 +3827,8 @@ mod merge_のあとの案内 {
     }
 }
 
-mod テストの文の判断の確かめ {
-    //! ja: テストの文の判断の確かめ
+mod テストの文の判断の確認 {
+    //! ja: テストの文の判断の確認
     //!
     //! スキル leani-test-text では、AI が `just test-texts` の文ごとの判断を
     //! `target/dev-checks/test-texts.json` に書き、`just test-texts-check` が確かめる。

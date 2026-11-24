@@ -821,17 +821,17 @@ def describe_カーネルの登録():
         assert spec["env"] == {"FORCE_COLOR": "1"}
 
 
-def describe_spec_との対応():
+def describe_docs_spec_md_との対応():
     """
-    ja: SPEC との対応
+    ja: docs/spec.md との対応
     """
 
     @story("X1")
-    def spec_に載らない形のテストがあると_pytest_の実行を失敗させ_そのテストの名前だけを表示する(
+    def docs_spec_md_に載らない形のテストがあると_pytest_の実行を失敗させ_そのテストの名前だけを表示する(
         pytester,
     ):
         """
-        ja: SPEC に載らない形のテストがあると、pytest の実行を失敗させ、そのテストの名前だけを表示する
+        ja: docs/spec.md に載らない形のテストがあると、pytest の実行を失敗させ、そのテストの名前だけを表示する
         """
         pytester.makepyfile(
             test_forms="""
