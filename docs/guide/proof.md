@@ -81,7 +81,7 @@ theorem foo (hp : p) (hq : q) : p ∧ q := by
 ## 提案されたタクティク
 
 `exact?` や `simp?` を入力すると、leani は Lean が提案したタクティク (`exact Nat.add_zero n` など) をスクリプトに記録する。
-完成した宣言には `exact?` ではなく、提案されたタクティクが入る。
+leani は、完成した宣言に `exact?` ではなく、提案されたタクティクを書く。
 
 ## 注意
 
