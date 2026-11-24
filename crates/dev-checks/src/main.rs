@@ -125,7 +125,8 @@ fn lint_ja(root: &Path, script: &Path, files: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// 足した ja: の文を test-texts.ja.txt に 1 行ずつ書いて lint にかけ、指摘の行を元の場所に戻して出す。
+/// 足した ja: の文を test-texts.ja.txt に 1 行ずつ書いて lint にかけ、指摘の行番号を元の文の
+/// `ファイル:行` に置き換えて出す。
 fn lint_test_texts(root: &Path, script: &Path) -> Result<(), String> {
     let (places, sentences): (Vec<String>, Vec<String>) = dev_checks::test_texts(root)?
         .iter()
@@ -184,7 +185,7 @@ fn hook(root: &Path) -> Result<(), String> {
             return append(&state.join("log.jsonl"), &format!("{log}\n"));
         }
     };
-    // SPEC の確かめは時間がかかるので、AI が終わるときだけ行う。
+    // `docs/spec.md` を確かめるには時間がかかるので、AI が終わるときだけ確かめる。
     let found: Vec<Notice> = match given.event {
         Event::Stop { active: false } => dev_checks::all(root, &tree),
         _ => dev_checks::notices(&tree),

@@ -5,7 +5,7 @@ default:
     @echo '  2. ストーリーとテストを書く'
     @echo '  3. テストが失敗するのを見る (cargo nextest run <名前>)'
     @echo '  4. 実装を書く'
-    @echo '  5. just fix                整形し、SPEC を生成し直す'
+    @echo '  5. just fix                整形し、docs/spec.md を生成し直す'
     @echo '  6. just check              テストと lint をすべて実行する'
     @echo '  7. commit'
     @echo '  8. just finish             main-rs に merge して、枝を消す'

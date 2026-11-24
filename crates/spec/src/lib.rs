@@ -27,8 +27,8 @@
 //! すぐ後ろの docstring の `ja:` の行から読む。Python の構文を解析する crate は使わない。
 //! カーネルのテストは数が少なく、書き方も決まっているので、行単位で足りる。
 //!
-//! SPEC に載るのに実行されないことがあるテストと、実行されるのに SPEC に載らないテストは、
-//! エラーにする。Rust では、`#[ignore]`、`#[cfg]`、`#[cfg_attr]` の付いたテストと `mod`、
+//! `docs/spec.md` に載るのに実行されないことがあるテストと、実行されるのに `docs/spec.md` に
+//! 載らないテストは、エラーにする。Rust では、`#[ignore]`、`#[cfg]`、`#[cfg_attr]` の付いたテストと `mod`、
 //! 先頭に `#![cfg]` のあるファイル。Python では、skip と xfail のマーカー、`pytestmark`、
 //! `if` や `for` や `with` の下の describe とテスト、`del` で消すか別の値を入れた `def` の名前、
 //! ファイルか describe の直下で呼んだ `pytest.skip()` と `pytest.importorskip()`、describe の
@@ -154,7 +154,7 @@ fn text(lines: &[String], at: &str) -> Result<Option<String>, String> {
     Ok(ja)
 }
 
-/// doc の `ja:` の文。無いか空なら、`\` かタブのような制御文字があれば、エラーにする。
+/// doc の `ja:` の文。無いか空のときと、`\` かタブのような制御文字があるときは、エラーにする。
 fn sentence(lines: &[String], at: &str) -> Result<String, String> {
     match text(lines, at)?.filter(|s| !s.is_empty()) {
         None => Err(format!("doc に ja: の文が無い: {at}")),
@@ -265,7 +265,7 @@ fn named(name: &str, ja: &str, kind: Kind, at: &str) -> Result<(), String> {
     };
     match unusable(&id, kind) {
         Some(why) => Err(format!(
-            "ja: の文から作る名前 {want} は{why}。ja: の文を書き直す: {at}"
+            "ja: の文から作る名前 {want} は、{why}。ja: の文を書き直す: {at}"
         )),
         None if name == want => Ok(()),
         None => Err(format!(
@@ -332,7 +332,7 @@ fn is_test(attrs: &[Attribute]) -> bool {
 }
 
 /// `#[ignore]`、`cfg(test)` 以外の `#[cfg]`、`#[cfg_attr]` のどれかが付いているか。
-/// どのテストも、`cargo nextest run` で実行されないことがある。`#[cfg_attr]` は中身を
+/// どれかが付いたテストは、`cargo nextest run` で実行されないことがある。`#[cfg_attr]` は中身を
 /// 読まずにすべて含める。`#[cfg_attr(unix, ignore)]` のように、条件によって `ignore` か
 /// `cfg` になるため。`#[core::prelude::v1::ignore]` のようなパスでも、最後の名前で判定する。
 fn skipped(attrs: &[Attribute]) -> bool {
@@ -396,7 +396,7 @@ fn rust_file(file: &syn::File, layer: &str, dir: &Path) -> Result<Vec<Test>, Str
 /// `mod` は入れ子にでき、返すテストの場所は、`items` の中の describe の文を ` / ` で
 /// つないだもの。`at` は、エラーに出すための `mod` の名前の並び。
 ///
-/// 次の書き方はエラーにする。どれも、SPEC と実行されるテストがずれるのに気づけない。
+/// 次の書き方はエラーにする。どれも、`docs/spec.md` と実行されるテストがずれても気づけない。
 ///
 /// ```text
 /// #[story] が付いているのにテストの属性が無い関数   実行されないのに載る
@@ -783,14 +783,14 @@ fn python_line(mut scan: Scan, line: &str, layer: &str) -> Result<Scan, String> 
     }
     let indent = line.len() - body.len();
     if body.starts_with("pytestmark") || body.contains("mark.skip") || body.contains("mark.xfail") {
-        // pytest が実行しないことがあるのに、SPEC に載る。
+        // pytest が実行しないことがあるのに、`docs/spec.md` に載る。
         return Err(format!("実行されないことがあるテスト: {layer} / {body}"));
     }
     if body.starts_with('@') && body.contains("story(") && !body.starts_with("@story(") {
         return Err(format!("@story(...) と書く: {layer} / {body}"));
     }
     if body.starts_with("@story") && !code(body).ends_with(')') {
-        // 次の行のストーリーを読まないので、テストが SPEC に載らないか、ストーリーが減る。
+        // 次の行のストーリーを読まないので、テストが `docs/spec.md` に載らないか、ストーリーが減る。
         return Err(format!("@story(...) は 1 行で書く: {layer} / {body}"));
     }
     if body.starts_with("@story(") {

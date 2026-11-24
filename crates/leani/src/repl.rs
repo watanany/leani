@@ -83,7 +83,7 @@ pub const PROOF_HELP: &str = "証明モード: 1 回の入力が 1 タクティ�
 /// Tab 補完に出す `:` コマンドの名前。ヘルプから取り出す。
 pub static META_NAMES: LazyLock<Vec<String>> = LazyLock::new(|| meta_names(HELP));
 
-/// 再実行できなかった宣言は `Engine` の unplayed に保留する。その案内。
+/// 再実行できなかった宣言は `Engine` の unplayed に保留する。保留にしたことを知らせる文。
 pub const PENDING_HINT: &str = "これらの宣言は環境に追加せず、保留にした。:restart で再実行できる";
 
 /// `:prove` を待っている sorry と、その sorry を含む宣言。
@@ -170,7 +170,8 @@ pub struct Repl {
     /// 今の namespace と open。(世代, env) が変わったら問い合わせ直す。
     scope: Option<(EnvAt, Scope)>,
     /// REPL で実行した宣言の名前と、集めたときのログ。ログが変わったら集め直す。
-    /// 長さだけを覚えると、`:undo` のあとに同じ数の宣言を足したときに気づかない。
+    /// ログの長さだけを比べると、`:undo` のあとに同じ数の宣言を足したときに、ログが
+    /// 変わったことを検出できない。
     own: (Option<Vec<String>>, Vec<String>),
 
     // 入力バッファ
@@ -370,7 +371,7 @@ impl Repl {
         !self.buf.is_empty() || self.explicit
     }
 
-    /// 表示の出口。ループが改行や、行を読めなかったことを表示するのに使う。
+    /// 表示の出力先。ループが改行や、行を読めなかったことを表示するのに使う。
     pub fn out(&mut self) -> &mut dyn Output {
         self.out.as_mut()
     }
@@ -615,7 +616,8 @@ impl Repl {
         self.clear_pending();
     }
 
-    /// replay で再実行できなかったものを報告する。表示しないと、ユーザーは気付けない。
+    /// replay で再実行できなかったものを報告する。表示しないと、ユーザーは再実行できなかった
+    /// 宣言があることに気付けない。
     fn report_replay(&mut self, out: &Replay) {
         for note in &out.notes {
             self.out.write(&self.style.yellow(note));
@@ -1099,7 +1101,7 @@ impl Repl {
         self.undone = Some(Rewound::Decl(undone, self.held.take()));
     }
 
-    /// rewind で取り消したものを戻す。書き直さずにやめたとき。
+    /// rewind で取り消したものを戻す。書き直さずにやめたときに呼ぶ。
     pub fn restore_undone(&mut self) {
         match self.undone.take() {
             None => {}
@@ -1132,8 +1134,8 @@ impl Repl {
     ///
     /// 再起動の再実行を打ち切って保留が残っていたら、実行せずに保留の後ろに
     /// 並べる。取り消した宣言は保留の宣言より後ろにあったので、先に実行すると
-    /// 順番が変わる。ユーザーが Ctrl-C で再実行を止めたときは、再実行を続ける
-    /// ことにもなる。
+    /// 順番が変わる。ユーザーが Ctrl-C で再実行を止めたときは、先に実行すると、
+    /// 止めた再実行を続けることにもなる。
     fn restore_src(&mut self, src: String) {
         if self.eng.unplayed().is_empty() {
             self.replay_into(&[src]);
@@ -2053,7 +2055,7 @@ impl Repl {
         let Some(n) = self.undo_arg(arg) else {
             return;
         };
-        // 宣言の数より多くまわしても、取り消すものは無い。
+        // 宣言の数より多く繰り返しても、取り消すものは無い。
         for _ in 0..n.min(self.eng.log().len()) {
             self.eng.pop_decl();
         }
@@ -2081,7 +2083,7 @@ impl Repl {
         }
 
         if std::fs::symlink_metadata(&path).is_ok() && !self.saved.contains(&path) {
-            // パスの入力を間違えて、プロジェクトのソースを上書きしない。同じパスへの
+            // パスの入力を間違えたときに、プロジェクトのソースを上書きしないようにする。同じパスへの
             // 2 回目以降の :save は上書きする。`exists` はリンク先を見るので、リンク先の
             // 無いシンボリックリンクを「無い」と判定してしまう。
             self.out
@@ -2186,7 +2188,7 @@ impl Repl {
         let left = match self.eng.reset() {
             Ok(left) => left,
             Err(_) => {
-                // 起点の環境が無い (boot に失敗した)。env を設定し直しても、どの入力にも
+                // 起点の環境が無い (boot に失敗した)。env を設定し直しても、repl がどの入力にも
                 // "Unknown environment." しか返さない状態になり、保留中の宣言だけが消える。
                 self.out.fail(
                     &self

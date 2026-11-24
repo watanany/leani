@@ -25,8 +25,8 @@
 //! 1 つのセッションの中では、同じ知らせを hook ごとに 1 回だけ返す。hook の入力と応答は
 //! [`STATE`] の `log.jsonl` に残す。
 //!
-//! `base` から `after-finish` までは読むだけで、枝を切る、merge する、枝を消すは `justfile` の
-//! レシピが行う。確かめに通らなければ、理由を出して 1 で終わる。
+//! `base` から `after-finish` までは読むだけで、枝を切ること、merge すること、枝を消すことは
+//! `justfile` のレシピが行う。確認に通らなければ、理由を出して 1 で終わる。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -104,8 +104,8 @@ fn counts(path: &str) -> bool {
     !(path.is_empty() || path.starts_with('.') || path.starts_with('/'))
 }
 
-/// テストを変えたかを確かめるコードか。`crates/spec` と `crates/story` は単体テストを crate の
-/// 中に持ち、パスからはテストを変えたかが分からないので、含めない。
+/// テストを変えたかを確かめる対象のコードか。`crates/spec` と `crates/story` は単体テストを
+/// crate の中に持ち、パスからはテストを変えたかが分からないので、含めない。
 fn is_code(path: &str) -> bool {
     let in_crate = path.starts_with("crates/")
         && path.contains("/src/")
@@ -216,8 +216,8 @@ pub fn can_finish(given: &Finish) -> Result<(), String> {
 /// commit の件名に使う Conventional Commits の型 (docs/development.md の「作業の流れ」)。
 const TYPES: &[&str] = &["feat", "fix", "docs", "chore", "refactor", "test"];
 
-/// `git log --format=%x00%B` の出力から、型と `: ` で始まらない件名と、日本語の文字を含まない件名を返す。
-/// 件名は、メッセージの 1 行目である。空の件名は `(件名が無い)` として返す。
+/// `git log --format=%x00%B` の出力から、`型: ` の形で始まらない件名と、日本語の文字を含まない
+/// 件名を返す。件名は、メッセージの 1 行目である。空の件名は `(件名が無い)` として返す。
 ///
 /// `%s` は 1 段落目の行をつないで 1 行にするので、2 行目の日本語も件名に含めてしまう。
 /// 出力は、commit ごとに NUL で始まる。最初の NUL の前は commit ではない。
@@ -401,7 +401,7 @@ fn hunk_start(text: &str) -> Option<usize> {
 }
 
 /// hook は sandbox の外で動くので、リポジトリの `.git/config` に書いたコマンドを git に実行させない。
-/// 主に防ぐのは [`guard`] で、ここで fsmonitor を止め、`git diff` に `--no-ext-diff` と
+/// 主に防ぐのは [`guard`] である。ここで fsmonitor を止め、`git diff` に `--no-ext-diff` と
 /// `--no-textconv` を付けるのは、[`guard`] の既知のキーに漏れがあったときのためである。
 /// `git diff` には `--ignore-submodules=all` も付ける。[`guard`] は submodule の config を
 /// 確かめないので、git を submodule の中で動かさないためである。
@@ -442,7 +442,7 @@ fn known(key: &str) -> bool {
 }
 
 /// `git config --list --show-scope --name-only -z` の出力から、リポジトリの config (local と
-/// worktree) にある、コマンドを動かさないと分かっていないキーを返す。
+/// worktree) にある、コマンドを動かさないことが分かっていないキーを返す。
 ///
 /// 出力は、scope とキーを NUL で区切って交互に並べたものである。subsection の名前には `=` や
 /// 改行を書けるので、値と一緒に出す形 (`scope\tkey=value` の行) から `=` で切り出すと、
@@ -472,7 +472,7 @@ fn guard(root: &Path) -> Result<(), String> {
     match unknown_keys(&list).as_slice() {
         [] => Ok(()),
         keys => Err(format!(
-            "リポジトリの git の config に、コマンドを動かさないと分かっていないキーがあるので、git を動かさない: {}",
+            "リポジトリの git の config に、コマンドを動かさないことが分かっていないキーがあるので、git を動かさない: {}",
             keys.join(", ")
         )),
     }
@@ -511,7 +511,7 @@ pub fn tree(root: &Path) -> Result<Tree, String> {
     })
 }
 
-/// `docs/spec.md` を確かめるか。SPEC はテストとストーリーから `crates/spec` が作るので、
+/// `docs/spec.md` を確かめるか。`docs/spec.md` はテストとストーリーから `crates/spec` が作るので、
 /// それらか、`docs/spec.md` そのものを変えたときだけ確かめる。
 pub fn checks_spec(tree: &Tree) -> bool {
     tree.changed.iter().any(|path| {
@@ -594,7 +594,7 @@ fn branch(root: &Path) -> Result<String, String> {
     git(root, &["branch", "--show-current"]).map(|name| name.trim().to_string())
 }
 
-/// `just start` の前の確かめ。name を枝の名前に使えるかと、[`can_start`] を確かめる。
+/// `just start` の前の確認。name を枝の名前に使えるかと、[`can_start`] を確かめる。
 pub fn start(root: &Path, name: &str) -> Result<(), String> {
     guard(root)?;
     git(root, &["check-ref-format", "--branch", name])
@@ -602,7 +602,7 @@ pub fn start(root: &Path, name: &str) -> Result<(), String> {
     can_start(&branch(root)?)
 }
 
-/// `just finish` の merge の前の確かめ。[`can_finish`] と、[`BASE`] から足した commit の
+/// `just finish` の merge の前の確認。[`can_finish`] と、[`BASE`] から足した commit の
 /// 件名 ([`bad_subjects`]) を確かめる。recorded は `just check` の前に記録した `HEAD`。
 pub fn finish(root: &Path, recorded: Option<&str>) -> Result<(), String> {
     guard(root)?;
@@ -733,7 +733,7 @@ fn answer_item(item: &Value) -> Result<Answer, String> {
 
 /// AI の答え (`test-texts.json` の中身) を、今の [`test_texts`] の行 (current) と比べて確かめ、ng の文を
 /// 1 つずつ人が読む形で返す。答えの場所と文の組は、今の行の組と 1 つずつ対応しなければならない。
-/// 文を直したあとの古い答えと、あとから足した文の抜けは、ここでエラーになる。
+/// 文を直したあとの古い答えと、あとから足した文に答えが無いことは、ここでエラーになる。
 pub fn check_test_texts(current: &[String], answer: &str) -> Result<Vec<String>, String> {
     let items: Vec<Value> = match serde_json::from_str::<Value>(answer) {
         Ok(Value::Array(items)) => items,

@@ -117,9 +117,9 @@ class LeaniKernel(Kernel):
         self.repl: Repl | None = None
 
     def set_parent(self, ident: Any, parent: Any, channel: str = "shell") -> None:
-        # print した表示をセルの出力にするには、sys.stdout と sys.stderr にセルの
-        # メッセージを知らせる。IPythonKernel はこれを shell で行うが、基底の Kernel
-        # は行わないので、ここで行う。
+        # print した表示をセルの出力にするには、sys.stdout と sys.stderr に、セルの
+        # メッセージを parent として設定する。IPythonKernel はこれを shell で行うが、
+        # 基底の Kernel は行わないので、ここで行う。
         super().set_parent(ident, parent, channel)  # type: ignore[no-untyped-call]
         if channel == "shell":
             for s in (sys.stdout, sys.stderr):

@@ -687,11 +687,12 @@ fn is_query(code: &str) -> bool {
 /// 探すと、doc コメントに書いた `import Foo` を本物の import と取り違える。
 /// それを :save のヘッダに書き出すと、repl はヘッダ全体を無視して起動するので、
 /// 書き出したファイルは :l でも lean でもエラーになる。import 行を取り除く処理
-/// でも同じで、コメントの行を消してコメントをおかしくする。
+/// でも、行単位で探すと、doc コメントの中の `import Foo` の行を消してコメントを
+/// おかしくする。
 ///
 /// Lean は `module` を import より前にしか認めないが、import の後ろにあっても
-/// ヘッダ領域に含める。ヘッダ領域を終わらせると、取り除いたあとの先頭に `module`
-/// が残る。
+/// ヘッダ領域に含める。`module` の行でヘッダ領域を終わらせると、ヘッダ領域を
+/// 取り除いたあとの先頭に `module` が残る。
 pub fn scan_header(text: &str) -> (Header, BTreeSet<usize>) {
     let mut head = Header::default();
     let mut at = BTreeSet::new();
@@ -1155,8 +1156,8 @@ pub fn has_init_block(text: &str) -> bool {
 /// 足す。
 ///
 /// 保留中の宣言 (環境に追加されなかったもの) を省くと、`:save` は成功を報告したのに
-/// 入力した宣言が消える。コメントにせずそのまま書くと、lean でエラーになるファイル
-/// になる。
+/// 書き出したファイルから入力した宣言が消える。コメントにせずそのまま書くと、lean でエラーに
+/// なるファイルになる。
 pub fn save_body(srcs: &[String], orphans: &[String]) -> String {
     let mut parts: Vec<String> = srcs.to_vec();
     if !orphans.is_empty() {
@@ -1448,7 +1449,7 @@ pub fn indented(line: &str) -> bool {
 }
 
 /// この行が単独の入力になりえないか。インデント行と、行頭の `|`。
-/// `|` で始まる command も tactic も Lean には無いので、必ず前の行の続き。
+/// `|` で始まる command もタクティクも Lean には無いので、必ず前の行の続き。
 pub fn continues(line: &str) -> bool {
     indented(line) || line.trim_start().starts_with('|')
 }
@@ -1584,7 +1585,7 @@ pub fn added_lines(raw: &str, sent: &str) -> i64 {
     count(sent) - count(raw)
 }
 
-/// エンジンに送るタクティク。REPL のタクティクモードはタクティクを 1 つしか読まないので、
+/// エンジンに送るタクティク。repl のタクティクモードはタクティクを 1 つしか読まないので、
 /// `( )` で囲み、`;` で並べたタクティクも 1 つのタクティクとして送る。括弧は別の行に
 /// 置く。同じ行に置くと、行コメントで終わるタクティクでは `)` がコメントの中に入る。
 pub fn grouped_tactic(src: &str) -> String {
@@ -1634,7 +1635,8 @@ pub fn panic_line(resp: &Json) -> Option<String> {
 
 /// 括弧が閉じているか。提案を途中で切っていないかの確認に使う。
 pub fn balanced(src: &str) -> bool {
-    // 開く括弧は閉じる括弧を積み、閉じる括弧は積んだものと合わなければ None にする。
+    // 開く括弧なら対応する閉じる括弧を積み、閉じる括弧なら積んだものと比べて、合わなければ
+    // None にする。
     let left = src.chars().try_fold(Vec::new(), |mut stack, ch| {
         let opens = PAIRS.iter().find(|(open, _)| *open == ch);
         let closes = PAIRS.iter().any(|(_, close)| *close == ch);
@@ -1824,7 +1826,7 @@ pub fn hit_rows(hit: &Json, width: usize, style: Style) -> [String; 2] {
 
 // ------------------------------------------------------------------ #eval のエラー
 
-/// #eval のエラー文から、評価できない理由。評価できないエラーでなければ None。
+/// #eval のエラー文から読み取った、評価できない理由。評価できないエラーでなければ None。
 pub fn not_evaluable_reason(blob: &str) -> Option<&'static str> {
     if NONCOMPUTABLE.is_match(blob) {
         Some("noncomputable なので評価できない")

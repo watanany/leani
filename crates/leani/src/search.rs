@@ -66,7 +66,7 @@ impl Search for Loogle {
 
 /// loogle に 1 回問い合わせる。失敗したら `SearchError` を返す。
 ///
-/// `url` は loogle の JSON の入口 (`Ctx::loogle`)。テストではローカルのサーバを渡す。
+/// `url` は loogle が JSON を返す URL (`Ctx::loogle`)。テストではローカルのサーバを渡す。
 pub fn loogle(url: &str, query: &str, timeout: Duration) -> Result<Json, SearchError> {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))

@@ -264,7 +264,8 @@ def scan_header(text: str) -> tuple[list[str], set[int]]:
     探すと、doc コメントに書いた `import Foo` を本物の import と取り違える。
     それを :save のヘッダに書き出すと、repl はヘッダ全体を無視して起動するので、
     書き出したファイルは :l でも lean でもエラーになる。import 行を取り除く処理
-    でも同じで、コメントの行を消してコメントをおかしくする。
+    でも、行単位で探すと、doc コメントの中の `import Foo` の行を消してコメントを
+    おかしくする。
     """
     mods: list[str] = []
     at: set[int] = set()
@@ -699,7 +700,7 @@ def indented(line: str) -> bool:
 def continues(line: str) -> bool:
     """
     この行が単独の入力になりえないか。インデント行と、行頭の `|`。
-    `|` で始まる command も tactic も Lean には無いので、必ず前の行の続き。
+    `|` で始まる command もタクティクも Lean には無いので、必ず前の行の続き。
     """
     return indented(line) or line.lstrip().startswith("|")
 
@@ -777,7 +778,7 @@ def tactic_undo(proof: Proof) -> Proof | None:
 
 def grouped_tactic(src: str) -> str:
     """
-    エンジンに送るタクティク。REPL のタクティクモードはタクティクを 1 つしか
+    エンジンに送るタクティク。repl のタクティクモードはタクティクを 1 つしか
     読まないので、`( )` で囲み、`;` で並べたタクティクも 1 つのタクティクとして送る。
     括弧は別の行に置く。同じ行に置くと、行コメントで終わるタクティクでは `)` が
     コメントの中に入る。
@@ -894,7 +895,10 @@ def hit_rows(hit: Hit, width: int) -> list[str]:
 
 
 def not_evaluable_reason(blob: str) -> str | None:
-    """#eval のエラー文から、評価できない理由。評価できないエラーでなければ None。"""
+    """
+    #eval のエラー文から読み取った、評価できない理由。評価できないエラーでなければ
+    None。
+    """
     if NONCOMPUTABLE.search(blob):
         return "noncomputable なので評価できない"
     elif NO_REPR.search(blob):

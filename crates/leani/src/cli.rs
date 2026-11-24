@@ -268,7 +268,7 @@ pub fn run(repl: &Mutex<Repl>, src: &mut dyn LineSource) -> Result<i32, String> 
                         None => Ok(0),
                     };
                 }
-                // Engine の中で押された Ctrl-C は Interrupted になって再起動まで済んで
+                // Engine の中で押された Ctrl-C は Interrupted になり、エンジンの再起動まで済んで
                 // いる。その外 (整形、補完) で押されたものはフラグに残るので、ここで
                 // 入力中のブロックを捨てる。
                 if r.take_interrupt() {
@@ -279,7 +279,7 @@ pub fn run(repl: &Mutex<Repl>, src: &mut dyn LineSource) -> Result<i32, String> 
     }
 }
 
-/// ロックを取る。`feed_line` は panic を捕まえるので、毒になることはまず無いが、
+/// ロックを取る。`feed_line` は panic を捕まえるので、`Mutex` が poisoned になることはまず無いが、
 /// なっていても中身はそのまま使える。
 fn lock(repl: &Mutex<Repl>) -> std::sync::MutexGuard<'_, Repl> {
     repl.lock()

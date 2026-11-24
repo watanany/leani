@@ -1,4 +1,4 @@
-"""フロント (副作用)。
+"""フロントエンド (副作用)。
 
 入力を読み、送り方を決め、結果を表示する。入力バッファと証明モードを持つ。"""
 
@@ -118,7 +118,7 @@ def abbrev_keys() -> KeyBindings:
     space キーと Tab キーに略記の変換を割り当てる。
 
     space キーは変換したあとに space 自体も挿入する。変換のきっかけになった space を
-    消費すると `a \\to b` が `a →b` になり、ユーザーは記号を入力するたびに space を
+    挿入しないと `a \\to b` が `a →b` になり、ユーザーは記号を入力するたびに space を
     追加で入力することになる。略記の表に無ければ何も変換しないので、space キーで
     空白が挿入されない場面は無い。
 
@@ -220,7 +220,7 @@ class Last:
     env_before: int | None = None
 
 
-# 再実行できなかった宣言は Engine.unplayed に保留する。その案内。
+# 再実行できなかった宣言は Engine.unplayed に保留する。保留にしたことを知らせる文。
 PENDING_HINT = "これらの宣言は環境に追加せず、保留にした。:restart で再実行できる"
 
 
@@ -370,7 +370,7 @@ class Repl:
         self.ready: Kind | None = None  # 構文的に完結しているときの送り方
         self.last: Last | None = None
         self.explicit = False  # :{ ... :} の中か
-        # rewind で取り消したもの。取り消した宣言と、その宣言の sorry の保留か、
+        # rewind で取り消したもの。取り消した宣言とその宣言の sorry の保留の組か、
         # タクティクを取り消す前の証明モードの状態
         self.undone: tuple[Undone, Held | None] | Proof | None = None
         self.show_time = False
@@ -499,8 +499,8 @@ class Repl:
         now = (self.eng.gen, self.eng.env)
 
         def usable(k: str) -> bool:
-            # now ではなく今の値で判定する。問い合わせの途中でエンジンが再起動すると、
-            # now のキャッシュも使えなくなる。
+            # now ではなく、呼ぶたびに self.eng から読んだ値で判定する。問い合わせの
+            # 途中でエンジンが再起動すると、now のキャッシュも使えなくなる。
             got = self._comp_cache.get(k)
             eng = self.eng
             return got is not None and cache_usable(got[0], eng.gen, eng.env, eng.stack)
@@ -533,9 +533,10 @@ class Repl:
 
     def _own_names(self) -> list[str]:
         """
-        REPL で実行した宣言の名前を返す。ログが変わったときだけ集め直す。
+            REPL で実行した宣言の名前を返す。ログが変わったときだけ集め直す。
 
-        長さだけを覚えると、`:undo` のあとに同じ数の宣言を足したときに気づかない。
+            ログの長さだけを比べると、`:undo` のあとに同じ数の宣言を足したときに、ログが
+        変わったことを検出できない。
         """
         if self._own[0] != self.eng.log:
             names: set[str] = set()
@@ -587,7 +588,8 @@ class Repl:
 
     def report_replay(self, out: Replay) -> None:
         """
-        replay で再実行できなかったものを報告する。表示しないと、ユーザーは気付けない。
+        replay で再実行できなかったものを報告する。表示しないと、ユーザーは
+        再実行できなかった宣言があることに気付けない。
         """
         for note in out.notes:
             self.out.write(yellow(note))
@@ -710,7 +712,8 @@ class Repl:
         伝わる。
 
         prompt_toolkit が端末を制御するのは prompt() の中だけなので、評価中の Ctrl-C
-        はこれまでどおり SIGINT として届く (Engine.send が Interrupted に変換する)。
+        は prompt_toolkit を使わないときと同じく SIGINT として届く (Engine.send が
+        Interrupted に変換する)。
         端末でなければセッションを作らないので、パイプ入力は標準の input() で読む。
         """
         if Repl._session is None:
@@ -806,7 +809,7 @@ class Repl:
     def feed(self, line: str) -> Step | None:
         """
         1 行受け取る。"quit" を返したらループを抜ける。
-        Ctrl-C で中断したあとは、同じ入力の残りの行なので何もしない。
+        Ctrl-C で中断したあとに受け取った行は、同じ入力の残りの行なので何もしない。
         """
         if self.interrupted:
             return None
@@ -925,7 +928,7 @@ class Repl:
             self.held = None
 
     def restore_undone(self) -> None:
-        """rewind で取り消したものを戻す。書き直さずにやめたとき。"""
+        """rewind で取り消したものを戻す。書き直さずにやめたときに呼ぶ。"""
         saved, self.undone = self.undone, None
         if saved is None:
             return
@@ -1465,8 +1468,8 @@ class Repl:
 
         path = os.path.abspath(os.path.expanduser(arg))
         if os.path.exists(path) and path not in self.saved:
-            # パスの入力を間違えて、プロジェクトのソースを上書きしない。同じパスへの
-            # 2 回目以降の :save は上書きする。
+            # パスの入力を間違えたときに、プロジェクトのソースを上書きしない
+            # ようにする。同じパスへの 2 回目以降の :save は上書きする。
             self.out.fail(red(f"すでにある: {path}"))
             self.out.write(dim("  ファイルを消すか、別の名前を指定する"))
             return

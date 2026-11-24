@@ -44,7 +44,7 @@ fn say(out: &mut dyn Write, ctx: &Ctx, text: &str) {
 enum Stopped {
     /// `timeout` のあいだに終わらなかった。
     Timeout,
-    /// Ctrl-C。子プロセスは別のセッションにしてあるので、`wait` が止める。
+    /// Ctrl-C。子プロセスは別のセッションにしてあるので、`wait` が子プロセスを止める。
     Interrupted,
     /// 実行できなかった (PATH に無い、など)。
     Spawn(std::io::Error),
@@ -122,7 +122,8 @@ fn run(
     })
 }
 
-/// パイプを別スレッドで最後まで読む。子プロセスが出力でいっぱいになって止まらないように。
+/// パイプを別スレッドで最後まで読む。パイプが子プロセスの出力でいっぱいになって、子プロセスが
+/// 止まらないように。
 fn drain(mut pipe: impl Read + Send + 'static) -> JoinHandle<String> {
     thread::spawn(move || {
         let mut buf = Vec::new();
@@ -159,7 +160,7 @@ fn wait(ctx: &Ctx, child: &mut Child, timeout: Option<Duration>) -> Result<ExitS
 /// 子プロセスをプロセスグループごと SIGKILL で止める。
 ///
 /// 子だけを止めると、lake が起動した孫プロセスが残る。孫は出力のパイプを持った
-/// ままなので、ためている読み取りが孫の終了まで待ち続ける。
+/// ままなので、出力を読む `drain` のスレッドが孫の終了まで待ち続ける。
 fn kill_group(child: &mut Child) {
     let pid = Pid::from_raw(child.id().cast_signed());
     let group = getpgid(Some(pid)).and_then(|g| killpg(g, Signal::SIGKILL));
@@ -554,8 +555,8 @@ pub fn lake_env(
 // これらのファイルがキャッシュより新しければ取得し直す。manifest は依存パッケージの
 // バージョン、lean-toolchain は core のバージョンを決める。どちらが変わっても
 // LEAN_PATH は変わる。lakefile に require を足して lake update をしていないときは、
-// lake env を実行すれば manifest に無いという理由を表示できる。キャッシュを使うと、
-// 理由の分からない import の失敗になる。
+// lake env を実行すれば、require したパッケージが manifest に無いという理由を
+// lake env が表示できる。キャッシュを使うと、import が理由の分からないまま失敗する。
 const LAKE_ENV_INPUTS: [&str; 4] = [
     "lake-manifest.json",
     "lean-toolchain",

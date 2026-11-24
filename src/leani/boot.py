@@ -133,7 +133,8 @@ def run_setup(cmd: Sequence[str], cwd: str | None = None) -> None:
     except OSError as e:
         raise EngineError(f"{cmd[0]} を実行できなかった: {e}") from e
     except KeyboardInterrupt as e:
-        # 同じプロセスグループなので、Ctrl-C は leani にも届く。起動の失敗として扱う。
+        # 子プロセスは leani と同じプロセスグループにいるので、Ctrl-C は leani
+        # にも届く。起動の失敗として扱う。
         raise EngineError(f"^C 中断した: {' '.join(cmd)}") from e
 
     if r.returncode != 0:
@@ -250,8 +251,8 @@ def lake_env_stale(cache: str, project: str) -> bool:
             if os.path.isfile(f"{project}/{name}")
         )
     except OSError:
-        # 確認しているあいだにファイルが削除されることがある。判断できなければ
-        # 取得し直す。
+        # 確認しているあいだにファイルが削除されることがある。キャッシュが
+        # 古いかを判断できなければ、取得し直す。
         return True
 
 

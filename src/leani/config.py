@@ -230,10 +230,10 @@ def guess_env(
     project: str | None, imports: Sequence[str], engine: str | None
 ) -> EnvConfig:
     """
-    名前で環境を選ばないときに推測する。-e も default も無いときと、-e を付けずに
-    -p か -i を付けたときに使う。-p が無ければ、カレントディレクトリから lakefile を
-    持つ親ディレクトリを探す。-i が無ければ、その lean_lib を import する。
-    Lake プロジェクトの外なら Lean 本体だけで起動する。
+    名前で環境を選ばないときに、使う環境を推測する。-e も default も無いときと、
+    -e を付けずに -p か -i を付けたときに使う。-p が無ければ、カレントディレクトリ
+    から lakefile を持つ親ディレクトリを探す。-i が無ければ、その lean_lib を
+    import する。Lake プロジェクトの外なら Lean 本体だけで起動する。
     """
     root = project if project is not None else lake_root(os.getcwd())
     mods = imports or (lake_libs(root) if root else ())

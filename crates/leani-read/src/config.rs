@@ -157,7 +157,7 @@ const ENV_KEYS: [&str; 4] = ["project", "imports", "prompt", "engine"];
 /// 表に書けないキーがあればエラーにする。
 ///
 /// 書き間違えたキー (`imports` を `import` と書くなど) を無視すると、書いたつもりの
-/// 設定が効かないまま起動する。型が違う値をエラーにするのと同じ扱いにする。
+/// 設定を使わずに起動する。型が違う値をエラーにするのと同じ扱いにする。
 /// `place` は表の場所 (一番上なら空)。
 pub fn known_keys(
     table: &Table,
@@ -334,7 +334,7 @@ pub fn problem(ctx: &Ctx, cfg: &EnvConfig) -> Option<String> {
 /// ルートの名前のディレクトリ (`REPL/`) を最初に持つ検索パスだけを探し、leani は
 /// `LEAN_PATH` の先頭にエンジンの lib を置くので、プロジェクトの `REPL.Mine` は
 /// 見つからずに起動に失敗する。順番を入れ替えると、repl に依存するプロジェクトの
-/// `REPL` をエンジンが読むことになるので、入れ替えずに起動する前に知らせる。
+/// `REPL` をエンジンが読むことになるので、順番は入れ替えずに、起動する前に知らせる。
 fn import_problem(cfg: &EnvConfig) -> Option<String> {
     let clash = cfg
         .imports
@@ -484,7 +484,7 @@ fn in_config_dir(ctx: &Ctx, path: Option<String>) -> Option<String> {
     path.and_then(|p| abspath(&p, &ctx.home, &dir))
 }
 
-/// 名前で環境を選ばないときに推測する。-e も default も無いときと、-e を付けずに
+/// 名前で環境を選ばないときに、使う環境を推測する。-e も default も無いときと、-e を付けずに
 /// -p か -i を付けたときに使う。-p が無ければ、カレントディレクトリから lakefile を
 /// 持つ親ディレクトリを探す。-i が無ければ、その lean_lib を import する (`lake_libs`)。
 /// Lake プロジェクトの外なら Lean 本体だけで起動する。

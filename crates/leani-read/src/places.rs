@@ -84,7 +84,7 @@ pub struct Ctx {
     /// 色を付けるかどうかは起動時に決める。パイプに出力するときは色を付けない。
     /// stdout が端末でなくても、FORCE_COLOR があれば色を付ける。
     pub color: bool,
-    /// Ctrl-C で立つ。SIGINT のハンドラは bin だけが登録する。確かめた箇所で
+    /// Ctrl-C で立つ。SIGINT のハンドラは bin だけが登録する。フラグを確かめる箇所で
     /// `swap(false)` で読んで消す。
     pub interrupted: Arc<AtomicBool>,
     /// leani が起動した子プロセスのグループの番号。子プロセスを起動したコードが番号を

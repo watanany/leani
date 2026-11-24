@@ -4,7 +4,7 @@
 //! だけにする。
 //!
 //! ```text
-//! leani-core   純粋と定数
+//! leani-core   純粋な関数と定数
 //! leani-read   読み取り
 //! leani        副作用 (この crate)
 //! ```
