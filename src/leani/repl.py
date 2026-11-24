@@ -357,6 +357,9 @@ class Repl:
         # 表示はすべて out に出す。端末では Console、Jupyter では kernel の実装を渡す。
         self.out: Output = out or Console()
         self.saved: set[str] = set()  # :save で書き出したパス。上書きの判断に使う
+        # Ctrl-C で中断したか。中断したら、同じ入力 (ノートブックのセル、端末に
+        # 貼り付けた複数行) の残りの行を実行しない。
+        self.interrupted = False
         self._start(cfg, preload)
 
     def _start(self, cfg: EnvConfig, preload: str | None = None) -> None:
@@ -555,7 +558,7 @@ class Repl:
         try:
             out = self.eng.restart()
         except Interrupted:
-            self.out.write(yellow("^C 再起動を中断した。:restart でやり直せる"))
+            self.stop(yellow("^C 再起動を中断した。:restart でやり直せる"))
             self.fold_proof()
             return None
         except (EngineDied, OSError) as e:
@@ -644,7 +647,7 @@ class Repl:
         try:
             return fn()
         except Interrupted:
-            self.out.fail(yellow("^C 中断した。エンジンを再起動する…"))
+            self.stop(yellow("^C 中断した。エンジンを再起動する…"))
         except EngineDied:
             self.out.write(red("エンジンが異常終了した。再起動する…"))
             retry = True
@@ -656,7 +659,7 @@ class Repl:
             try:
                 return fn()
             except Interrupted:
-                self.out.fail(yellow("^C 中断した。エンジンを再起動する…"))
+                self.stop(yellow("^C 中断した。エンジンを再起動する…"))
             except EngineDied:
                 self.out.fail(
                     red(
@@ -667,6 +670,14 @@ class Repl:
             self.revive()
 
         return on_dead
+
+    def stop(self, text: str) -> None:
+        """
+        Ctrl-C で中断したことを表示する。同じ入力の残りの行は、feed が実行しない。
+        Jupyter ではセルの結果をエラーにする。
+        """
+        self.interrupted = True
+        self.out.fail(text)
 
     # -- 完結判定 ---------------------------------------------------------
 
@@ -752,6 +763,7 @@ class Repl:
 
     def feed_line(self, line: str) -> Step | None:
         """端末から受け取った 1 件を処理する。履歴から呼び出した入力は改行を含む。"""
+        self.interrupted = False
         lines = line.split("\n")
         for one in lines:
             if self.feed(one) == "quit":
@@ -771,9 +783,10 @@ class Repl:
     def start_block(self) -> None:
         """
         ノートブックのセルの始まり。前のセルの宣言に、このセルのインデント行を
-        続けないようにする。
+        続けないようにする。前のセルで中断したことも忘れる。
         """
         self.last = None
+        self.interrupted = False
 
     def end_block(self) -> None:
         """
@@ -793,8 +806,11 @@ class Repl:
     def feed(self, line: str) -> Step | None:
         """
         1 行受け取る。"quit" を返したらループを抜ける。
+        Ctrl-C で中断したあとは、同じ入力の残りの行なので何もしない。
         """
-        if self.explicit:
+        if self.interrupted:
+            return None
+        elif self.explicit:
             step = self.feed_explicit(line)
         elif not self.buf:
             step = self.feed_first(line)
@@ -1201,7 +1217,7 @@ class Repl:
                 # 子プロセスは同じプロセスグループにいるので、Ctrl-C の SIGINT は
                 # leani にも届く。止めたいのは子プロセスだけ。ここでループを抜けると
                 # 宣言をすべて失う。
-                self.out.write("^C")
+                self.stop("^C")
             return None
 
         parts = line.split(None, 1)

@@ -11,6 +11,7 @@ Repl を差し替えて確かめる。
 import asyncio
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -565,35 +566,65 @@ def describe_エンジンの異常終了と中断():
         """
         ja: 評価の途中で中断すると、評価を止めてセルを失敗させ、エンジンを再起動してそれまでの宣言を再実行する
         """
-        km, kc = kernel
         run(kernel, "def before := 5")
-        # 評価が始まってから中断する。評価の前 (完結判定の途中など) に中断すると、
-        # 確かめたいエンジンの中断にならない。
         mark = tmp_path / "started"
-        msg_id = kc.execute(f'#eval do IO.FS.writeFile "{mark}" ""; IO.sleep 60000')
-        t0 = time.time()
-        while not mark.exists():
-            assert time.time() - t0 < 30, "評価が始まらない"
-            time.sleep(0.1)
-        km.interrupt_kernel()
-        err = []
-        while True:
-            m = kc.get_iopub_msg(timeout=60)
-            if m["parent_header"].get("msg_id") != msg_id:
-                continue
-            if m["msg_type"] == "stream" and m["content"]["name"] == "stderr":
-                err.append(m["content"]["text"])
-            elif (
-                m["msg_type"] == "status" and m["content"]["execution_state"] == "idle"
-            ):
-                break
-        assert time.time() - t0 < 30, "中断しても止まらず、評価が最後まで実行された"
-        assert kc.get_shell_msg(timeout=60)["content"]["status"] == "error"
-        assert "エンジンを再起動する" in "".join(err), err
+        status, _, err = interrupt(
+            kernel, f'#eval do IO.FS.writeFile "{mark}" ""; IO.sleep 60000', mark
+        )
+        assert status == "error"
+        assert "エンジンを再起動する" in err, err
 
         # 再起動したエンジンに宣言を再実行していなければ、before は無い。
         _, out, _ = run(kernel, "#eval before")
         assert shows(out, "5"), out
+
+    @story("J1", "J3")
+    @pytest.mark.parametrize(
+        "first",
+        [
+            lambda mark: f":! touch {shlex.quote(str(mark))}; sleep 60",
+            lambda mark: f'#eval do IO.FS.writeFile "{mark}" ""; IO.sleep 60000',
+        ],
+        ids=["shell", "engine"],
+    )
+    def セルの途中で中断すると_セルの残りの行を実行せずにセルを失敗させる(
+        kernel, tmp_path, first
+    ):
+        """
+        ja: セルの途中で中断すると、セルの残りの行を実行せずにセルを失敗させる
+        """
+        mark = tmp_path / "started"
+        status, out, _ = interrupt(kernel, f"{first(mark)}\n:! echo after", mark)
+        assert status == "error"
+        assert not shows(out, "after"), out
+
+
+def interrupt(kernel, code, mark):
+    """
+    セルを実行し、mark のファイルができたら中断して (status, stdout, stderr) を返す。
+    """
+    km, kc = kernel
+    # 実行が始まってから中断する。始まる前 (完結判定の途中など) に中断すると、
+    # 確かめたい中断にならない。
+    msg_id = kc.execute(code)
+    t0 = time.time()
+    while not mark.exists():
+        assert time.time() - t0 < 30, "実行が始まらない"
+        time.sleep(0.1)
+    km.interrupt_kernel()
+    out, err = [], []
+    while True:
+        m = kc.get_iopub_msg(timeout=60)
+        if m["parent_header"].get("msg_id") != msg_id:
+            continue
+        c = m["content"]
+        if m["msg_type"] == "stream":
+            (out if c["name"] == "stdout" else err).append(c["text"])
+        elif m["msg_type"] == "status" and c["execution_state"] == "idle":
+            break
+    assert time.time() - t0 < 30, "中断しても止まらず、セルが最後まで実行された"
+    status = kc.get_shell_msg(timeout=60)["content"]["status"]
+    return status, "".join(out), "".join(err)
 
 
 def execute(k, code="1"):
@@ -744,6 +775,29 @@ def describe_lean_のバージョン():
         cfg = leani.config.EnvConfig.make("t", engine=str(tmp_path))
         assert leani.boot.guess_toolchain(cfg) == "leanprover/lean4:stable"
         lean.assert_not_called()
+
+
+def describe_lake_env_の取得():
+    """
+    ja: lake env の取得
+    """
+
+    @story("J1", "G6")
+    def 時間を区切らずに_lake_env_を実行し_lake_env_の出力をキャッシュに書く(
+        mocker, tmp_path
+    ):
+        """
+        ja: 時間を区切らずに lake env を実行し、lake env の出力をキャッシュに書く
+        """
+        # 初回の lake env は依存パッケージを取得することがあり、Mathlib では数分かかる。
+        run = mocker.patch.object(leani.boot.subprocess, "run")
+        run.return_value.returncode = 0
+        run.return_value.stdout = "LEAN_PATH=/a\n"
+        cache = tmp_path / "cache"
+        leani.boot.write_lake_env(str(cache), str(tmp_path))
+        assert run.call_args.args[0][:2] == ["lake", "env"]
+        assert "timeout" not in run.call_args.kwargs
+        assert cache.read_text() == "LEAN_PATH=/a\n"
 
 
 def describe_カーネルの登録():

@@ -256,6 +256,10 @@ def lake_env_stale(cache: str, project: str) -> bool:
 
 
 def write_lake_env(cache: str, project: str) -> None:
+    """
+    初回の lake env は依存パッケージを取得することがあり、Mathlib では数分かかる。
+    そのため時間は区切らず、中断で止める。
+    """
     script = "\n".join(f'printf "{k}=%s\\n" "${{{k}-}}"' for k in LAKE_ENV_KEYS)
     try:
         r = subprocess.run(
@@ -265,12 +269,7 @@ def write_lake_env(cache: str, project: str) -> None:
             text=True,
             errors="replace",
             check=False,
-            timeout=SETUP_TIMEOUT,
         )
-    except subprocess.TimeoutExpired as e:
-        raise EngineError(
-            f"lake env が {SETUP_TIMEOUT} 秒で終わらなかった ({project})"
-        ) from e
     except OSError as e:
         raise EngineError(f"lake env を実行できなかった ({project}): {e}") from e
 

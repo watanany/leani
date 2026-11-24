@@ -146,7 +146,10 @@ class LeaniKernel(Kernel):
             return None
 
     def run(self, code: str) -> None:
-        """セルの各行を、端末で入力したときと同じ順に Repl に渡す。"""
+        """
+        セルの各行を、端末で入力したときと同じ順に Repl に渡す。中断したら、残りの
+        行と入力中のブロックを捨てる。
+        """
         if self.repl is None:
             self.repl = self.open_repl()
         repl = self.repl
@@ -157,7 +160,13 @@ class LeaniKernel(Kernel):
         for line in code.split("\n"):
             if repl.feed(line) == "quit":
                 self.out.write(dim(":q はノートブックでは何もしない"))
-        repl.end_block()
+            if repl.interrupted:
+                break
+
+        if repl.interrupted:
+            repl.discard()
+        else:
+            repl.end_block()
 
     async def do_execute(  # type: ignore[override]
         self,

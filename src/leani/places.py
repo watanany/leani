@@ -18,9 +18,10 @@ ENGINE_REPO = "https://github.com/leanprover-community/repl"
 ENGINE_CACHE = f"{STATE}/engine"
 ENGINE = os.environ.get("LEANI_ENGINE")
 NO_SETUP = bool(os.environ.get("LEANI_NO_SETUP"))
-# エンジンを用意するときの、`git ls-remote` と `lake env` のタイムアウト (秒)。
+# エンジンを用意するときの、`git ls-remote` のタイムアウト (秒)。
 # 応答が返らないまま何も表示せずに止まらないように。`lean --version` (elan が
-# toolchain を取得することがある) は時間を区切らず、Ctrl-C で止める。
+# toolchain を取得することがある) と `lake env` (依存パッケージを取得することが
+# ある) は時間を区切らず、Ctrl-C で止める。
 SETUP_TIMEOUT = 120
 # git に認証情報を入力させない。capture_output だと、入力を求めるプロンプトが
 # 表示されないまま止まる。
