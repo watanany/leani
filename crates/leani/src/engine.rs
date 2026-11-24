@@ -11,8 +11,9 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use leani_core::pure::{
-    error_text, first_response, has_error, head_line, indent, info_text, int, save_header,
-    scan_header, signal_name, sorries, strip_imports, toolchain_warning, with_header,
+    error_text, first_response, has_error, has_init_block, head_line, indent, info_text,
+    init_block, int, save_header, scan_header, signal_name, sorries, strip_imports,
+    toolchain_warning, with_header,
 };
 use leani_core::types::{EngineFault, Header, Json};
 use leani_read::config::{EnvConfig, read_text, which};
@@ -630,15 +631,30 @@ impl Engine {
     /// 並べる順は実際に実行した順にする。`:l` は環境を作り直すので、init はその
     /// あとに実行される (`load_file` が再適用する)。逆の順に並べると、init が `:l`
     /// したファイルの名前を使っているときに、書き出したファイルがエラーになる。
+    ///
+    /// init は `init_block` の形で並べる。`:l` したファイルが init の内容を含んで
+    /// いるときは、init をもう並べない。
     pub fn sources(&self) -> Vec<String> {
-        [self.loaded_src.as_deref(), self.init_src.as_deref()]
+        let init = self
+            .init_src
+            .as_deref()
+            .filter(|src| !src.trim().is_empty() && !self.init_in_file())
+            .map(init_block);
+        [self.loaded_src.clone(), init]
             .into_iter()
             .flatten()
-            .chain(self.log.iter().map(String::as_str))
-            .map(str::trim)
+            .chain(self.log.iter().cloned())
+            .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .map(str::to_string)
             .collect()
+    }
+
+    /// `:l` したファイルが、`:save` が書き出した init の内容を含んでいるか。
+    ///
+    /// そのファイルを読み込むと、init の宣言も環境に入る。init をもう一度実行すると、
+    /// 同じ名前の宣言でエラーになる。
+    fn init_in_file(&self) -> bool {
+        self.loaded_src.as_deref().is_some_and(has_init_block)
     }
 
     // -- 起動 / 再起動 ----------------------------------------------------------
@@ -946,12 +962,18 @@ impl Engine {
             self.loaded_src = Some(strip_imports(&raw));
             self.loaded_header = scan_header(&raw).0;
             // fresh で環境を作り直したので、init の内容は環境から消えている。
-            // 再適用しないと、sources() が env に無い宣言を返し続ける。
-            match self.reapply_init() {
-                Ok(note) => note,
-                Err(e) => {
-                    self.restore(keep);
-                    return Err(e);
+            // 再適用しないと、sources() が env に無い宣言を返し続ける。ファイルが
+            // init の内容を含んでいれば、init はもう環境に入っているので再適用しない。
+            // init_src は残し、ほかのファイルを :l したときに再適用する。
+            if self.init_in_file() {
+                None
+            } else {
+                match self.reapply_init() {
+                    Ok(note) => note,
+                    Err(e) => {
+                        self.restore(keep);
+                        return Err(e);
+                    }
                 }
             }
         };

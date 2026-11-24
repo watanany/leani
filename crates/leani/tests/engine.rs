@@ -12,7 +12,7 @@ use common::{
 use leani::cli::{Line, LineSource};
 use leani::engine::{Engine, Hooked, Stage};
 use leani::repl::Repl;
-use leani_core::pure::balanced;
+use leani_core::pure::{balanced, init_block};
 use leani_core::types::{EngineFault, Json};
 use leani_read::config::{EnvConfig, load_config, resolve};
 use nix::sys::signal::{Signal, kill};
@@ -1873,15 +1873,80 @@ mod init_と読み込みが混ざるとき {
         assert_eq!(
             repl.repl.eng().sources(),
             [
-                "def fromFile := 2",
-                "def fromInit := 1",
-                "def fromRepl := 3"
+                "def fromFile := 2".to_string(),
+                init_block("def fromInit := 1"),
+                "def fromRepl := 3".to_string()
             ]
         );
         assert!(
             repl.feed(&["#eval fromInit + fromFile + fromRepl"])
                 .contains('6')
         );
+    }
+
+    /// init を使って宣言を 1 つ入力し、`:save` で書き出したファイルのパスを返す。
+    fn saved_with_init(repl: &mut Driver) -> String {
+        let out = repl.tmp().join("saved.lean").display().to_string();
+        init_with(repl, "def fromInit := 1\n");
+        repl.feed(&["def typed := fromInit + 2"]);
+        repl.feed(&[&format!(":save {out}")]);
+        out
+    }
+
+    /// ja: init を使っているときに :save したファイルを :l で読み込むと、エラーを表示せずに、書き出した宣言を戻す
+    #[story("B3", "G2")]
+    #[test]
+    fn init_を使っているときに_save_したファイルを_l_で読み込むと_エラーを表示せずに_書き出した宣言を戻す()
+     {
+        let mut repl = Driver::new();
+        let saved = saved_with_init(&mut repl);
+
+        repl.feed(&[":reset"]);
+        let out = repl.feed(&[&format!(":l {saved}")]);
+        assert!(!out.contains("エラー"), "{out}");
+        assert!(repl.feed(&["typed"]).contains('3'));
+    }
+
+    /// ja: init を使っているときに :save したファイルを :l で読み込んでから別のファイルを :l すると、init の宣言を追加し直す
+    #[story("B3", "G2")]
+    #[test]
+    fn init_を使っているときに_save_したファイルを_l_で読み込んでから別のファイルを_l_すると_init_の宣言を追加し直す()
+     {
+        let mut repl = Driver::new();
+        let saved = saved_with_init(&mut repl);
+        let lib = file(&repl, "lib.lean", "def fromFile := 2\n");
+
+        repl.feed(&[&format!(":l {saved}")]);
+        repl.feed(&[&format!(":l {lib}")]);
+        assert!(repl.feed(&["#eval fromInit + fromFile"]).contains('3'));
+    }
+
+    /// ja: init を使っているときに :save したファイルを :l で読み込んでから :save すると、init の宣言を 1 回だけ書き出す
+    #[story("B3", "G2")]
+    #[test]
+    fn init_を使っているときに_save_したファイルを_l_で読み込んでから_save_すると_init_の宣言を_1_回だけ書き出す()
+     {
+        let mut repl = Driver::new();
+        let saved = saved_with_init(&mut repl);
+        let again = repl.tmp().join("again.lean").display().to_string();
+
+        repl.feed(&[&format!(":l {saved}")]);
+        repl.feed(&[&format!(":save {again}")]);
+        let text = std::fs::read_to_string(&again).expect("read");
+        assert_eq!(text.matches("def fromInit").count(), 1, "{text}");
+    }
+
+    /// ja: init を使っているときに :save すると、init の宣言を数えずに、書き出した宣言の件数を表示する
+    #[story("B3", "G2")]
+    #[test]
+    fn init_を使っているときに_save_すると_init_の宣言を数えずに_書き出した宣言の件数を表示する() {
+        let mut repl = Driver::new();
+        let out = repl.tmp().join("count.lean").display().to_string();
+        init_with(&mut repl, "def fromInit := 1\n");
+        repl.feed(&["def typed := fromInit + 2"]);
+
+        let said = repl.feed(&[&format!(":save {out}")]);
+        assert!(said.contains("宣言 1 件"), "{said}");
     }
 }
 

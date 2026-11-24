@@ -22,13 +22,13 @@ use std::time::Instant;
 
 use leani_core::abbrev::{abbrev_lookup, abbrev_table};
 use leani_core::pure::{
-    Style, abspath, added_lines, balanced, block_continues, cache_usable, classify, classify_tac,
-    complete_hits, continues, ends_proof, errors, expand_home, explicit_entry, full_names,
-    grouped_tactic, has_error, head_line, indent, indent_code, int, last_json, lean_str, lean_strs,
-    list, loogle_text, messages, meta_names, name_chunk, nested_action, not_evaluable_reason,
-    only_comments, only_queries, own_names, save_body, scope_of, sorries, splice_sorry,
-    starts_with_do, strip_imports, tactic_parse_error, tactic_step, tactic_undo, tactic_undo_n,
-    text, try_this, undo_count,
+    INIT_BEGIN, Style, abspath, added_lines, balanced, block_continues, cache_usable, classify,
+    classify_tac, complete_hits, continues, ends_proof, errors, expand_home, explicit_entry,
+    full_names, grouped_tactic, has_error, head_line, indent, indent_code, int, last_json,
+    lean_str, lean_strs, list, loogle_text, messages, meta_names, name_chunk, nested_action,
+    not_evaluable_reason, only_comments, only_queries, own_names, save_body, scope_of, sorries,
+    splice_sorry, starts_with_do, strip_imports, tactic_parse_error, tactic_step, tactic_undo,
+    tactic_undo_n, text, try_this, undo_count,
 };
 use leani_core::queries::{COMPLETE_QUERY, DOC_QUERY, META_LINE, PARSE_PROBE, SCOPE_QUERY, fill};
 use leani_core::switch::{self, Booted, Next, Switch};
@@ -2103,11 +2103,13 @@ impl Repl {
             return;
         }
 
+        // init の内容は入力した宣言ではないので数えない。
+        let count = srcs.iter().filter(|s| !s.starts_with(INIT_BEGIN)).count();
         self.saved.insert(path.clone());
         self.out.write(
             &self
                 .style
-                .dim(&format!("宣言 {} 件を書き出した: {path}", srcs.len())),
+                .dim(&format!("宣言 {count} 件を書き出した: {path}")),
         );
         self.out.write(&self.style.dim(&format!("-- :l {path}")));
     }
