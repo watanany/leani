@@ -2102,10 +2102,10 @@ mod 環境に無い宣言の扱い {
         );
     }
 
-    /// ja: 再実行に失敗した原因を直して :restart を実行すると、namespace の中で書いた宣言を namespace の名前で戻す
+    /// ja: 再実行に失敗した原因を直して :restart を実行すると、namespace Foo の中で書いた宣言 x を Foo.x として戻す
     #[story("F1")]
     #[test]
-    fn 再実行に失敗した原因を直して_restart_を実行すると_namespace_の中で書いた宣言を_namespace_の名前で戻す()
+    fn 再実行に失敗した原因を直して_restart_を実行すると_namespace_foo_の中で書いた宣言_x_を_foo_x_として戻す()
      {
         let mut repl = Driver::new();
         let path = file(&repl, "lib6.lean", "def libF := 10\n");

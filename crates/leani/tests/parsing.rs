@@ -4098,10 +4098,10 @@ mod lake_プロジェクトの判定 {
         assert_eq!(libs(dir.path(), "lakefile.toml", text), ["Foo"]);
     }
 
-    /// ja: lakefile.lean からは、1 行か 2 行で @[default_target] を付けた lean_lib の名前だけを返す
+    /// ja: lakefile.lean からは、同じ行か前の行に @[default_target] を付けた lean_lib の名前だけを返す
     #[story("G6")]
     #[test]
-    fn lakefile_lean_からは_1_行か_2_行で_default_target_を付けた_lean_lib_の名前だけを返す() {
+    fn lakefile_lean_からは_同じ行か前の行に_default_target_を付けた_lean_lib_の名前だけを返す() {
         let dir = tmp();
         let text = "import Lake\nopen Lake DSL\n\n\
                     @[default_target] lean_lib Foo where\n\

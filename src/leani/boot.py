@@ -257,8 +257,10 @@ def lake_env_stale(cache: str, project: str) -> bool:
 
 def write_lake_env(cache: str, project: str) -> None:
     """
+    lake env が設定する環境変数を、キャッシュに書く。
+
     初回の lake env は依存パッケージを取得することがあり、Mathlib では数分かかる。
-    そのため時間は区切らず、中断で止める。
+    そのため時間を区切らず、Ctrl-C で止める。
     """
     script = "\n".join(f'printf "{k}=%s\\n" "${{{k}-}}"' for k in LAKE_ENV_KEYS)
     try:

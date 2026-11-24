@@ -1129,8 +1129,8 @@ fn name_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '\'' | '!' | '?')
 }
 
-/// `:save` が init の内容の前に書く行。`:l` は、この行だけの行があるファイルを、init の
-/// 内容を含むファイルと見なす。
+/// `:save` が init の内容の前に書く行。`:l` は、この文字列だけの行があるファイルを、
+/// init の内容を含むファイルと見なす。
 pub const INIT_BEGIN: &str = "-- leani: ここから init ファイルの内容";
 
 /// `:save` が init の内容の後ろに書く行。
@@ -1139,9 +1139,9 @@ pub const INIT_END: &str = "-- leani: ここまで init ファイルの内容";
 /// init のソースを、`:save` が書き出す形にする。前後を INIT_BEGIN と INIT_END の行で
 /// 囲む。
 ///
-/// init の内容を書き出さないと、lean でそのまま実行したときに init の名前が無い。
-/// 囲まずに書き出すと、`:l` したあとに init を実行し直して、同じ名前の宣言で
-/// エラーになる。
+/// init の内容を書き出さないと、書き出したファイルを lean でそのまま実行したときに、
+/// init で宣言した名前が見つからない。囲まずに書き出すと、`:l` したあとに leani が
+/// init を実行し直して、同じ名前の宣言でエラーになる。
 pub fn init_block(src: &str) -> String {
     format!("{INIT_BEGIN}\n{}\n{INIT_END}", src.trim())
 }

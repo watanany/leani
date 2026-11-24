@@ -342,7 +342,7 @@ fn import_problem(cfg: &EnvConfig) -> Option<String> {
         .find(|m| m.split('.').next() == Some("REPL"))?;
     Some(format!(
         "{clash} は import できない。エンジンのモジュールと名前が同じなので、Lean はエンジンの中を探す\n  \
-         REPL で始まらないモジュールを -i か env.<名前>.imports で指定する"
+         ルートが REPL でないモジュールを -i か env.<名前>.imports で指定する"
     ))
 }
 

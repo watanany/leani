@@ -61,7 +61,8 @@ pub struct Ctx {
     pub hist: String,
     pub init: String,
     /// LEANI_INIT で init ファイルを指定したか。指定したファイルが無いときだけ知らせる。
-    /// 決まった場所に init ファイルを置かないのは、init を使わないというだけである。
+    /// 決まった場所に init ファイルが無いのは、init を使わないというだけなので、
+    /// 知らせない。
     pub init_given: bool,
     /// leani が書き込むファイルの置き場所 (`XDG_STATE_HOME/leani`)。
     pub state: String,

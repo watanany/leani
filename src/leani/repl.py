@@ -783,7 +783,7 @@ class Repl:
     def start_block(self) -> None:
         """
         ノートブックのセルの始まり。前のセルの宣言に、このセルのインデント行を
-        続けないようにする。前のセルで中断したことも忘れる。
+        続けないようにする。前のセルで中断した印 (interrupted) も消す。
         """
         self.last = None
         self.interrupted = False

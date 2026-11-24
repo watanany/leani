@@ -641,7 +641,7 @@ impl Engine {
     /// したファイルの名前を使っているときに、書き出したファイルがエラーになる。
     ///
     /// init は `init_block` の形で並べる。`:l` したファイルが init の内容を含んで
-    /// いるときは、init をもう並べない。
+    /// いるときは、init を別に並べない。
     pub fn sources(&self) -> Vec<String> {
         let init = self
             .init_src
