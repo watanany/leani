@@ -71,7 +71,7 @@ Python のコードの整形は `just fix` で行う。
 - `crates/spec` は、`docs/spec.md` に載るのに実行されないことがあるテストと、実行されるのに `docs/spec.md` に載らないテストをエラーにする。Rust のテストには `#[ignore]`、`#[cfg]`、`#[cfg_attr]` を付けない。カーネルのテストでは、skip と xfail のマーカーと `pytestmark` を使わず、describe とテストを `if`、`for`、`with` の下に書かず、`def` の名前を `del` で消したり別の値を入れたりしない。`@story(...)` は 1 行で書き、番号は `"J1"` のように二重引用符で書く。docstring は `def` の行のすぐ後ろに書き、`"""` だけの行で始めて `"""` だけの行で閉じる。テストのファイルは `crates/leani/tests/` と `tests/` の直下に置く
 - コードを変えたら、変えた関数の doc comment、呼び出し元と呼び出し先のコメント、その動作を説明しているドキュメントを読み直す。テストと `docs/spec.md` のずれは `crates/spec` が検出するが、コメントとドキュメントのずれを検出するものは無い。動作の説明のうち、入力と出力で確かめられるものは、コメントではなくテストの文に書く
 - 作業は、`just start <枝の名前>` で `main-rs` から切った枝で行う。終わったら `just finish` で `main-rs` に merge し、枝を消す。`just finish` は、`just check` が通り、commit していない変更が無く、commit の件名が Conventional Commits の形のときだけ merge する。PR は作らない
-- commit メッセージは Conventional Commits の形で、日本語で書く
+- commit メッセージは Conventional Commits の形で、日本語で書く。件名は `feat:`、`fix:`、`docs:`、`chore:`、`refactor:`、`test:` のどれかと空白で始める。scope と `!` は付けない
 - `.claude/skills/` に開発用のスキル (`leani-dev`、`leani-test-text`) がある。`.claude/settings.json` の hook は、枝を切らずにファイルを変えたとき、テストを変えずにコードを変えたとき、`docs/spec.md` がテストと合っていないときに、AI に知らせる。`just status` を実行すると、人も同じ知らせを読める。hook は `cargo install --path crates/dev-checks` でインストールした版で動き、インストールしていなければ何もしない。`crates/dev-checks` か `crates/spec` を変えたら、このコマンドを再実行する
 - 開発用のスキルのうち、対象を集める段と結果を確かめる段は `just` のレシピ (`test-texts`、`test-texts-lint`、`test-texts-check`) が行い、AI は判断する段だけを行う。`just lint-ja <ファイル>` は、日本語の文書を yomiyasu の lint にかけ、このリポジトリの決まりと食い違う規則の指摘を外して出す。yomiyasu の lint は `vendor/yomiyasu/` に置いてあり、`just yomiyasu-update <タグ>` で GitHub の別の版に入れ替える
 
