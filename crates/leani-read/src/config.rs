@@ -300,8 +300,9 @@ pub fn problem(ctx: &Ctx, cfg: &EnvConfig) -> Option<String> {
 ///
 /// lakefile の無いディレクトリで起動すると、プロジェクトを読まずに Lean 本体だけで
 /// 起動してしまう。カレントディレクトリから推測するとき (`lake_root`) と違い、指定した
-/// ディレクトリから親をさかのぼらない。`project = "~/src"` のような書き間違いを
-/// 別のプロジェクトで起動して隠さないため。lakefile のある親があれば、理由に添える。
+/// ディレクトリから親をさかのぼらない。`project = "~/src"` のように書き間違えたときに、
+/// 親にある別のプロジェクトで起動すると、書き間違いに気づけない。lakefile のある親が
+/// あれば、理由に添える。
 fn project_problem(cfg: &EnvConfig) -> Option<String> {
     let p = cfg.project.as_deref()?;
     match (Path::new(p).is_dir(), lake_root(p)) {

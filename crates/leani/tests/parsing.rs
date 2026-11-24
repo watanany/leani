@@ -4370,7 +4370,8 @@ mod 起動 {
     fn elan_toolchain_と_lean_path_を設定したシェルからプロジェクトの環境で_leani_を実行すると_2_つの環境変数を外して_lake_env_を実行する()
      {
         // 別のプロジェクトの lake env の中から起動したとき。ELAN_TOOLCHAIN が残ると、
-        // lake がプロジェクトの lean-toolchain と違う版で動き、その結果をキャッシュする。
+        // lake がプロジェクトの lean-toolchain と違う toolchain で動き、leani がその結果を
+        // キャッシュする。
         let dir = tmp();
         let tc = "leanprover/lean4:v1";
         let eng = built_engine(dir.path(), tc);

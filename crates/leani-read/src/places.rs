@@ -83,8 +83,8 @@ pub struct Ctx {
     /// Ctrl-C で立つ。SIGINT のハンドラは bin だけが登録する。確かめた箇所で
     /// `swap(false)` で読んで消す。
     pub interrupted: Arc<AtomicBool>,
-    /// leani が起動した子プロセスのグループの番号。起動した箇所が足し、回収した
-    /// 箇所が消す。SIGHUP か SIGTERM を受けたときに、bin がここにあるグループを
+    /// leani が起動した子プロセスのグループの番号。子プロセスを起動したコードが番号を
+    /// 足し、回収したコードが消す。SIGHUP か SIGTERM を受けたときに、bin がここにあるグループを
     /// 止める。子プロセスは別のセッションで動くので、端末を閉じても SIGHUP が
     /// 届かない。
     pub groups: Arc<Mutex<BTreeSet<i32>>>,

@@ -68,9 +68,9 @@ struct Finished {
 /// 起動したシェルの `ELAN_TOOLCHAIN` と `LEAN_PATH` は渡さない。別のプロジェクトの
 /// `lake env` の中から起動すると、どちらもそのプロジェクトの値になっている。
 /// `ELAN_TOOLCHAIN` が残ると、lake と lean はプロジェクトの lean-toolchain ではなく
-/// その版で動く。`LEAN_PATH` が残ると、lake env が返す LEAN_PATH に別のプロジェクトの
-/// 場所が入る。lake env の結果はキャッシュするので、そのシェルを出たあとも、間違った
-/// 環境で起動し続ける。
+/// その toolchain で動く。`LEAN_PATH` が残ると、lake env が返す LEAN_PATH に別のプロジェクトの
+/// 場所が入る。leani は lake env の結果をキャッシュするので、そのシェルを出たあとも、
+/// 間違った環境で起動し続ける。
 fn run(
     ctx: &Ctx,
     tool: &str,

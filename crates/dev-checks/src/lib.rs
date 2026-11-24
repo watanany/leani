@@ -406,7 +406,8 @@ fn hunk_start(text: &str) -> Option<usize> {
 /// `git diff` には `--ignore-submodules=all` も付ける。[`guard`] は submodule の config を
 /// 確かめないので、git を submodule の中で動かさないためである。
 ///
-/// `core.quotePath=false` は、日本語のファイル名を `"\346..."` の形にせず、そのまま出させる。
+/// `core.quotePath=false` を付けると、git は日本語のファイル名を `"\346..."` の形にせず、
+/// そのまま出す。
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
         .arg("-C")
