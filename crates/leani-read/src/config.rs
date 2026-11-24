@@ -325,6 +325,25 @@ pub fn problem(ctx: &Ctx, cfg: &EnvConfig) -> Option<String> {
         .or_else(|| tool_problem(ctx, cfg))
         .or_else(|| cfg.engine.as_deref().and_then(engine_problem))
         .or_else(|| version_problem(cfg))
+        .or_else(|| import_problem(cfg))
+}
+
+/// ルートが `REPL` のモジュールを import するなら、その理由。
+///
+/// エンジン (leanprover-community/repl) のモジュールのルートも `REPL` である。Lean は
+/// ルートの名前のディレクトリ (`REPL/`) を最初に持つ検索パスだけを探し、leani は
+/// `LEAN_PATH` の先頭にエンジンの lib を置くので、プロジェクトの `REPL.Mine` は
+/// 見つからずに起動に失敗する。順番を入れ替えると、repl に依存するプロジェクトの
+/// `REPL` をエンジンが読むことになるので、入れ替えずに起動する前に知らせる。
+fn import_problem(cfg: &EnvConfig) -> Option<String> {
+    let clash = cfg
+        .imports
+        .iter()
+        .find(|m| m.split('.').next() == Some("REPL"))?;
+    Some(format!(
+        "{clash} は import できない。エンジンのモジュールと名前が同じなので、Lean はエンジンの中を探す\n  \
+         REPL で始まらないモジュールを -i か env.<名前>.imports で指定する"
+    ))
 }
 
 /// プロジェクトのディレクトリが無いか、lakefile が無ければ、その理由。

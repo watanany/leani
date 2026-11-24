@@ -1685,6 +1685,40 @@ mod 起動を中止する理由 {
         }
     }
 
+    /// ja: ルートが REPL のモジュールを import する環境には、エンジンのモジュールと名前が同じだという理由を返す
+    #[story("G4")]
+    #[test]
+    fn ルートが_repl_のモジュールを_import_する環境には_エンジンのモジュールと名前が同じだという理由を返す()
+     {
+        // Lean は REPL/ を持つ最初の検索パス (エンジンの lib) だけを探すので、
+        // プロジェクトの REPL.Mine を見つけられずに起動に失敗する。
+        for name in ["REPL", "REPL.Mine"] {
+            let dir = tmp();
+            let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
+            let ctx = ctx(dir.path());
+            let cfg = EnvConfig::make(&ctx, "t", None, &[name.to_string()], None, Some(&eng));
+            let why = config::problem(&ctx, &cfg).unwrap_or_default();
+            assert!(
+                why.contains("エンジンのモジュールと名前が同じ"),
+                "{name}: {why}"
+            );
+            assert!(why.contains(name), "{name}: {why}");
+        }
+    }
+
+    /// ja: 名前に REPL を含んでいても、ルートが REPL でないモジュールには理由を返さない
+    #[story("G4")]
+    #[test]
+    fn 名前に_repl_を含んでいても_ルートが_repl_でないモジュールには理由を返さない() {
+        for name in ["REPLTools", "Foo.REPL"] {
+            let dir = tmp();
+            let eng = built_engine(dir.path(), "leanprover/lean4:v4.33.0");
+            let ctx = ctx(dir.path());
+            let cfg = EnvConfig::make(&ctx, "t", None, &[name.to_string()], None, Some(&eng));
+            assert_eq!(config::problem(&ctx, &cfg), None, "{name}");
+        }
+    }
+
     /// ja: エンジン、プロジェクト、コマンドがそろっていれば、理由を返さない
     #[story("G4")]
     #[test]
