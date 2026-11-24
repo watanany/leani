@@ -71,6 +71,14 @@ pub struct Replay {
     pub interrupted: bool,
 }
 
+impl Replay {
+    /// Ctrl-C かエンジンの異常終了で、途中で打ち切ったか。宣言が失敗して止めたときは
+    /// false を返す。
+    pub fn aborted(&self) -> bool {
+        self.failed.is_empty() && !self.skipped.is_empty()
+    }
+}
+
 /// テスト用の差し込み口が、やりとりのどの時点で呼ばれたか。
 #[derive(Clone, Copy, Debug)]
 pub enum Stage<'a> {
@@ -851,7 +859,8 @@ impl Engine {
         }))
     }
 
-    /// 宣言を今の環境でもう一度実行する。失敗したものは飛ばして続ける。
+    /// 宣言を今の環境でもう一度実行する。失敗した宣言で止め、その宣言と後ろの宣言を
+    /// 元の順番のまま保留にする。
     ///
     /// `:restart` と、`:env` で環境を切り替えたあとに宣言を再実行する処理の両方が
     /// これを使う。失敗した宣言を何も表示せずに消さないよう、結果は `Replay` で返す。
@@ -891,8 +900,13 @@ impl Engine {
                 // 宣言のテキストは保留にする。失敗の原因はユーザーの操作ではない
                 // ので、「再実行に失敗した」と報告するだけで、入力された宣言を消しては
                 // いけない。読み込むファイルを直せば、次の :restart で成功する。
+                //
+                // 失敗した宣言だけを保留にして続けると、次の再実行でその宣言が後ろの
+                // 宣言より後に実行され、順番が変わる (`namespace` の中の宣言が外に出る)。
+                // なので、ここで止めて、後ろの宣言も元の順番のまま保留にする。
                 out.failed.push(src.clone());
-                continue;
+                out.skipped = log[n + 1..].to_vec();
+                break;
             }
             self.accept(&resp, src);
             out.done.push(src.clone());
@@ -900,7 +914,7 @@ impl Engine {
             // log の末尾にあるので、これで :prove を再開できる。
             out.sorries = sorries(&resp).to_vec();
         }
-        self.hold(&out.failed, &[]);
+        self.hold(&out.failed, &out.skipped);
         out
     }
 

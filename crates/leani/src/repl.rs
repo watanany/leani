@@ -595,11 +595,7 @@ impl Repl {
         }
         self.report_replay(&out);
         self.reattach(&out);
-        if out.skipped.is_empty() {
-            Some(out)
-        } else {
-            None
-        }
+        if out.aborted() { None } else { Some(out) }
     }
 
     /// 再起動に失敗したときの後始末。環境が無いので、直前の入力に戻ることもできない。

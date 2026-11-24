@@ -2075,6 +2075,58 @@ mod 環境に無い宣言の扱い {
         assert_eq!(repl.repl.eng().unplayed(), ["def usesB := libB + 1"]);
     }
 
+    /// ja: :restart で宣言の再実行に失敗すると、失敗した宣言とそのあとの宣言を元の順番のまま保留にする
+    #[story("F1")]
+    #[test]
+    fn restart_で宣言の再実行に失敗すると_失敗した宣言とそのあとの宣言を元の順番のまま保留にする() {
+        let mut repl = Driver::new();
+        let path = file(&repl, "lib5.lean", "def libE := 10\n");
+        repl.feed(&[&format!(":l {path}")]);
+        repl.feed(&[
+            "namespace Foo",
+            "def x := libE + 1",
+            "end Foo",
+            "def y := 2",
+        ]);
+
+        std::fs::write(&path, "def other := 1\n").expect("write"); // libE を消す
+        let out = repl.feed(&[":restart"]);
+
+        assert!(out.contains("再実行に失敗した宣言: def x"), "{out}");
+        assert!(out.contains("再実行しなかった宣言: 2 件"), "{out}");
+        // 失敗した宣言だけを保留にして続けると、次の :restart で def x が end Foo の
+        // あとに実行され、Foo.x ではなく x になる。
+        assert_eq!(
+            repl.repl.eng().unplayed(),
+            ["def x := libE + 1", "end Foo", "def y := 2"]
+        );
+    }
+
+    /// ja: 再実行に失敗した原因を直して :restart を実行すると、namespace の中で書いた宣言を namespace の名前で戻す
+    #[story("F1")]
+    #[test]
+    fn 再実行に失敗した原因を直して_restart_を実行すると_namespace_の中で書いた宣言を_namespace_の名前で戻す()
+     {
+        let mut repl = Driver::new();
+        let path = file(&repl, "lib6.lean", "def libF := 10\n");
+        repl.feed(&[&format!(":l {path}")]);
+        repl.feed(&[
+            "namespace Foo",
+            "def x := libF + 1",
+            "end Foo",
+            "def y := 2",
+        ]);
+        std::fs::write(&path, "def other := 1\n").expect("write");
+        repl.feed(&[":restart"]);
+
+        std::fs::write(&path, "def libF := 10\n").expect("write"); // 元に戻す
+        repl.feed(&[":restart"]);
+
+        assert!(repl.feed(&["#check Foo.x"]).contains("Foo.x : Nat"));
+        assert!(repl.feed(&["#check y"]).contains("y : Nat"));
+        assert!(repl.repl.eng().unplayed().is_empty());
+    }
+
     /// ja: :save すると、保留にした宣言をコメントとして書き出す
     #[story("B3", "F1")]
     #[test]
