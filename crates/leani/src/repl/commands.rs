@@ -128,6 +128,9 @@ impl Repl {
             self.out.fail(&self.style.red(":t には式が必要"));
             return;
         }
+        if self.no_env() {
+            return;
+        }
         let check = format!("#check\n{}", indent_code(arg, "  "));
         match self.guard(|eng| eng.query(&check)).flatten() {
             Some(out) if !out.is_empty() => self.out.write(out.trim_end()),
@@ -139,6 +142,9 @@ impl Repl {
     fn cmd_info(&mut self, arg: &str) {
         if arg.is_empty() {
             self.out.fail(&self.style.red(":i には名前が必要"));
+            return;
+        }
+        if self.no_env() {
             return;
         }
         let check = format!("#check @{arg}");
@@ -159,6 +165,9 @@ impl Repl {
     fn cmd_print(&mut self, arg: &str) {
         if arg.is_empty() {
             self.out.fail(&self.style.red(":p には名前が必要"));
+            return;
+        }
+        if self.no_env() {
             return;
         }
         let print = format!("#print {arg}");

@@ -1157,6 +1157,24 @@ impl Repl {
         self.run(src, kind);
     }
 
+    /// エンジンに環境が無ければ、次にすることを表示して true を返す。
+    ///
+    /// boot か再起動に失敗したエンジンには環境が無い。送れば `send_cmd` が
+    /// `NoEnvironment` を返し、`query` は答えが無かったことにするが、ユーザーに必要なのは
+    /// エラーの名前や「見つからない」ではなく次に何をすればよいかなので、送る前に
+    /// 確かめて案内を表示する。
+    fn no_env(&mut self) -> bool {
+        if self.eng.env().is_some() {
+            return false;
+        }
+        self.out.fail(
+            &self
+                .style
+                .red("エンジンが使えない。:restart で再起動できる"),
+        );
+        true
+    }
+
     /// 完結した入力を送って結果を出す。履歴には追加しない。
     fn run(&mut self, src: &str, kind: Option<Kind>) {
         if only_comments(src) {
@@ -1165,15 +1183,7 @@ impl Repl {
             return;
         }
 
-        if self.eng.env().is_none() {
-            // boot に失敗したエンジン。送れば send_cmd のチェックで止まるが、
-            // ユーザーに必要なのはエラーの名前ではなく次に何をすればよいかなので、
-            // ここで案内を表示する。
-            self.out.fail(
-                &self
-                    .style
-                    .red("エンジンが使えない。:restart で再起動できる"),
-            );
+        if self.no_env() {
             return;
         }
 

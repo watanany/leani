@@ -2455,16 +2455,23 @@ mod 元になる環境を失ったとき {
         assert!(resp.get("env").is_some(), "{resp}");
     }
 
-    /// ja: :t を実行すると、型の代わりに取得できなかったと表示する
-    #[story("F1", "D2")]
+    /// ja: :t、:i、:p を実行すると、それぞれエンジンが使えないと表示する
+    #[story("F1", "D2", "D3")]
     #[test]
-    fn t_を実行すると_型の代わりに取得できなかったと表示する() {
+    fn t_i_p_を実行すると_それぞれエンジンが使えないと表示する() {
         let mut repl = Driver::new();
         no_env(&mut repl);
 
-        // 答えると Init だけの環境からの答えになる。設定の import が無いので
-        // 正しくない答えになるうえ、「エンジンは正常」に見えてしまう。
-        assert!(repl.feed(&[":t 1 + 1"]).contains("取得できなかった"));
+        // 送ると Init だけの環境からの答えになる。設定の import が無いので正しく
+        // ない答えになるうえ、「エンジンは正常」に見えてしまう。答えが無いことを
+        // 「型を取得できなかった」「不明」と表示すると、ユーザーは入力を疑う。
+        let out = repl.feed(&[":t 1 + 1", ":i Nat", ":p Nat"]);
+        assert_eq!(
+            out.matches("エンジンが使えない。:restart で再起動できる")
+                .count(),
+            3,
+            "{out}"
+        );
         assert!(repl.repl.eng().env().is_none());
     }
 }

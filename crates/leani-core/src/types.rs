@@ -166,7 +166,7 @@ pub struct Candidate {
 /// | `Setup` | `boot` のエンジンの用意 (toolchain、clone とビルド、lake env)。`Engine::new` と `Engine::restart` が呼ぶ | 起動時は `cli::start_failure` が理由をそのまま表示し、起動をやめる。`:env` は「〜で起動できなかった」と表示して元の環境に戻る。再起動では `Repl::revive` が「エンジンを再起動できなかった」と表示する |
 /// | `Died` | `Engine::send` (応答を読めない、書き込みに失敗した)。`Engine::boot` は import の失敗もこの値で返す | `guard` が「エンジンが異常終了した。再起動する…」と表示し、再起動して 1 回だけ再実行する。起動時は「エンジンが起動しなかった」と理由を表示し、起動をやめる。`:env` と再起動では `Setup` と同じに扱う |
 /// | `Interrupted` | `Engine::send` とエンジンの用意で Ctrl-C を押したとき | `guard` が「^C 中断した」と表示して再起動し、再実行しない。再起動の途中なら、`Repl::revive` が「^C 再起動を中断した」と表示する。起動時は終了コード 130 で終了する。`:env` は元の環境に戻る |
-/// | `NoEnvironment` | 環境が無いときの `Engine::send_cmd` (環境を作り直さない送り方) と `Engine::reset` | `Repl::run` は送る前に環境が無いことを確かめ、「エンジンが使えない。:restart で再起動できる」と表示する。`Engine::query` は送らずに `None` を返す。`:reset` は「元になる環境が無い」と表示する。ほかの経路で `guard` に届くと「内部エラー」と表示する |
+/// | `NoEnvironment` | 環境が無いときの `Engine::send_cmd` (環境を作り直さない送り方) と `Engine::reset` | 宣言や式の入力と `:t`、`:i`、`:p` は、送る前に `Repl::no_env` で環境が無いことを確かめ、「エンジンが使えない。:restart で再起動できる」と表示する。`Engine::query` は送らずに `None` を返す。`:reset` は「元になる環境が無い」と表示する。ほかの経路で `guard` に届くと「内部エラー」と表示する |
 /// | `Io` | `Engine::spawn` (elan が無い、起動できない) と、パスだけを渡した `Engine::load_file` (ファイルを読めない) | 起動時、`:env`、再起動では `Died` と同じに扱う。再起動の中で `:l` したファイルを読み込み直せなかったときは、その理由を表示する。`send` は読み書きの失敗を `Died` に変えるので、`guard` には届かない |
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EngineFault {
