@@ -800,6 +800,26 @@ def describe_lake_env_の取得():
         assert cache.read_text() == "LEAN_PATH=/a\n"
 
 
+def describe_lakefile_lean_の_lean_lib_の名前():
+    """
+    ja: lakefile.lean の lean_lib の名前
+    """
+
+    @story("J1", "G6")
+    def 行の先頭に_default_target_を付けた_lean_lib_を含めて_すべての_lean_lib_の名前を返す(
+        tmp_path,
+    ):
+        """
+        ja: 行の先頭に @[default_target] を付けた lean_lib を含めて、すべての lean_lib の名前を返す
+        """
+        lakefile = tmp_path / "lakefile.lean"
+        lakefile.write_text(
+            "import Lake\nopen Lake DSL\n\n"
+            "@[default_target] lean_lib Foo where\nlean_lib «Bar.Baz»\n"
+        )
+        assert leani.config.lean_libs(str(lakefile)) == ["Foo", "Bar.Baz"]
+
+
 def describe_カーネルの登録():
     """
     ja: カーネルの登録

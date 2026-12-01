@@ -145,12 +145,21 @@ def toml_libs(path: str) -> list[str]:
 
 
 def lean_libs(path: str) -> list[str]:
-    """lakefile.lean の lean_lib の名前。読めなければ空。"""
+    """
+    lakefile.lean の lean_lib の名前。読めなければ空。
+
+    行の先頭に `@[default_target]` を付けた lean_lib も拾う。正規表現は Rust 版の
+    `LEAN_LIB` (`crates/leani-read/src/config.rs`) と同じにする。
+    """
     text = read_text(path)
     if text is None:
         return []
     else:
-        return re.findall(r"^\s*lean_lib\s+«?([A-Za-z0-9_.\']+)»?", text, re.MULTILINE)
+        return re.findall(
+            r"^\s*(?:@\[\s*default_target\s*\]\s*)?lean_lib\s+«?([A-Za-z0-9_.\']+)»?",
+            text,
+            re.MULTILINE,
+        )
 
 
 def problem(cfg: EnvConfig) -> str | None:

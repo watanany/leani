@@ -9,7 +9,7 @@
 
     cargo run -p spec
 
-ストーリー 47 件、テスト 587 件。括弧の中はテストの場所
+ストーリー 47 件、テスト 588 件。括弧の中はテストの場所
 (層 / describe)。
 
 ## A. 式を試す
@@ -771,6 +771,7 @@
 
 - Lake プロジェクトの環境で依存を足してから :restart を実行し、その依存を import したファイルを :l で読み込むと、依存の宣言を評価する (engine / 起動したあとの変更)
 - 時間を区切らずに lake env を実行し、lake env の出力をキャッシュに書く (kernel / lake env の取得)
+- 行の先頭に @[default_target] を付けた lean_lib を含めて、すべての lean_lib の名前を返す (kernel / lakefile.lean の lean_lib の名前)
 - キャッシュより新しい lean-toolchain があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
 - キャッシュより新しい lakefile.toml か lakefile.lean があれば、キャッシュが古いと判定する (parsing / 起動前の準備)
 - import だけを指定したら、default でなく、その import の plain の環境を選ぶ (parsing / 起動する環境の決め方)
@@ -849,6 +850,7 @@
 - プロジェクトの toolchain が stable なら、stable の lean が示すバージョンに置き換える (kernel / Lean のバージョン)
 - 設定でエンジンを指定してあれば、エンジンのディレクトリの lean-toolchain の値が stable でもそのまま返し、lean を実行しない (kernel / Lean のバージョン)
 - 時間を区切らずに lake env を実行し、lake env の出力をキャッシュに書く (kernel / lake env の取得)
+- 行の先頭に @[default_target] を付けた lean_lib を含めて、すべての lean_lib の名前を返す (kernel / lakefile.lean の lean_lib の名前)
 - install を実行すると、今の Python で leani.kernel を起動し、FORCE_COLOR を 1 にする kernel.json を書く (kernel / カーネルの登録)
 
 ### J2 ノートブックでも、名前と略記を Tab で補完したい
