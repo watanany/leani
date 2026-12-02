@@ -70,6 +70,21 @@ def kernel(tmp_path_factory):
     km.shutdown_kernel(now=True)
 
 
+def shell_reply(kc, msg_id, timeout):
+    """
+    `msg_id` の要求への shell の reply の content を返す。ほかの要求への reply は
+    読み捨てる。`start_new_kernel` は、カーネルが 1 秒で応答しないと kernel_info の
+    要求を送り直し、最初の reply を読んだところで戻る。残った reply を次の要求の
+    reply として読むと、status が 1 つ前のセルのものになり、補完の reply に
+    cursor_start が無くなる。
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        m = kc.get_shell_msg(timeout=max(0, deadline - time.monotonic()))
+        if m["parent_header"].get("msg_id") == msg_id:
+            return m["content"]
+
+
 def run(kernel, code, timeout=120):
     """セルを実行して (status, stdout, stderr) を返す。"""
     _, kc = kernel
@@ -85,8 +100,8 @@ def run(kernel, code, timeout=120):
         elif m["msg_type"] == "status" and c["execution_state"] == "idle":
             break
 
-    reply = kc.get_shell_msg(timeout=timeout)
-    return reply["content"]["status"], "".join(out), "".join(err)
+    reply = shell_reply(kc, msg_id, timeout)
+    return reply["status"], "".join(out), "".join(err)
 
 
 def shows(out, value):
@@ -111,13 +126,13 @@ def run_silent(kernel, code, timeout=120):
         elif m["msg_type"] == "status" and m["content"]["execution_state"] == "idle":
             break
     # reply を読まずに残すと、次の run が 1 つ前のセルの status を読む。
-    return kc.get_shell_msg(timeout=timeout)["content"]["status"], streams
+    return shell_reply(kc, msg_id, timeout)["status"], streams
 
 
 def complete(kernel, code):
     _, kc = kernel
-    kc.complete(code, len(code))
-    reply = kc.get_shell_msg(timeout=60)["content"]
+    msg_id = kc.complete(code, len(code))
+    reply = shell_reply(kc, msg_id, 60)
     return code[reply["cursor_start"] : reply["cursor_end"]], reply["matches"]
 
 
@@ -623,7 +638,7 @@ def interrupt(kernel, code, mark):
         elif m["msg_type"] == "status" and c["execution_state"] == "idle":
             break
     assert time.time() - t0 < 30, "中断しても止まらず、セルが最後まで実行された"
-    status = kc.get_shell_msg(timeout=60)["content"]["status"]
+    status = shell_reply(kc, msg_id, 60)["status"]
     return status, "".join(out), "".join(err)
 
 
